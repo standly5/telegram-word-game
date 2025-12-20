@@ -27,7 +27,7 @@
     <!-- Экран выбора режима -->
     <div id="modeScreen" class="modeWrap">
       <p class="title">Выберите режим</p>
-      <div class="small">Для мероприятий используйте «Ведущий» — листаете слова сами.</div>
+      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.</div>
       <div class="row" style="margin-top:16px;">
         <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
         <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
@@ -158,15 +158,11 @@
 
   function applyModeUI(){
     if (gameMode === "player") {
-      btnYes.style.display = "";
-      btnNo.style.display = "";
-      btnNext.style.display = "none";     // в одиночном режиме не нужен
-      elHint.textContent = "Одиночный режим: нажимайте Да/Нет — слова сменяются автоматически.";
+      elHint.textContent = "Одиночный режим: нажимайте Да/Нет — слово сменится автоматически.";
+      btnNext.style.display = "none";     // в одиночном не нужен
     } else if (gameMode === "host") {
-      btnYes.style.display = "none";
-      btnNo.style.display = "none";
+      elHint.textContent = "Режим ведущего: Да/Нет учитываются, но «Следующее» нажимает ведущий.";
       btnNext.style.display = "";         // ведущий листает
-      elHint.textContent = "Режим ведущего: нажимайте «Следующее» — ответы Да/Нет не нужны.";
     }
   }
 
@@ -183,7 +179,7 @@
     elWord.textContent = current;
     uiStats();
 
-    // В host-режиме после показа слова кнопка Next должна быть доступна
+    // В режиме ведущего после показа слова оставляем кнопку Next доступной
     if (gameMode === "host") {
       btnNext.disabled = false;
     }
@@ -202,9 +198,11 @@
     btnStart.disabled = false;
     btnEnd.disabled = true;
 
-    // по умолчанию (потом применится applyModeUI)
+    // Да/Нет доступны после старта в обоих режимах
     btnYes.disabled = true;
     btnNo.disabled = true;
+
+    // Next по режиму
     btnNext.disabled = true;
 
     if (tg) tg.MainButton.hide();
@@ -273,9 +271,7 @@
 
   btnModePlayer.addEventListener("click", () => selectMode("player"));
   btnModeHost.addEventListener("click", () => selectMode("host"));
-  btnModeClose.addEventListener("click", () => {
-    if (tg) tg.close();
-  });
+  btnModeClose.addEventListener("click", () => { if (tg) tg.close(); });
 
   // --- Кнопки игры ---
   btnStart.addEventListener("click", async () => {
@@ -292,16 +288,12 @@
       await loadWords();
       startTimer();
 
-      // подготовка кнопок по режиму
-      if (gameMode === "player") {
-        btnYes.disabled = false;
-        btnNo.disabled = false;
-        btnNext.disabled = true;
-      } else {
-        btnYes.disabled = true;
-        btnNo.disabled = true;
-        btnNext.disabled = false; // ведущий может сразу листать
-      }
+      // Да/Нет включаем в обоих режимах
+      btnYes.disabled = false;
+      btnNo.disabled = false;
+
+      // Next: только для ведущего
+      btnNext.disabled = (gameMode !== "host");
 
       nextWord();
     } catch (e) {
@@ -310,21 +302,33 @@
   });
 
   // 👤 Одиночный: Да/Нет → сразу следующее слово
+  // 🎤 Ведущий: Да/Нет → только считаем, НЕ листаем
   btnYes.addEventListener("click", () => {
-    if (!current || gameMode !== "player") return;
+    if (!current) return;
     stats.yes += 1;
     uiStats();
-    nextWord();
+
+    if (gameMode === "player") {
+      nextWord();
+    } else {
+      // host: ведущий сам нажмёт "Следующее"
+      btnNext.disabled = false;
+    }
   });
 
   btnNo.addEventListener("click", () => {
-    if (!current || gameMode !== "player") return;
+    if (!current) return;
     stats.no += 1;
     uiStats();
-    nextWord();
+
+    if (gameMode === "player") {
+      nextWord();
+    } else {
+      btnNext.disabled = false;
+    }
   });
 
-  // 🎤 Ведущий: листаем вручную
+  // 🎤 Ведущий листает вручную
   btnNext.addEventListener("click", () => {
     if (gameMode !== "host") return;
     nextWord();
