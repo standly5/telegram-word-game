@@ -7,35 +7,55 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 14px; }
-    .card { padding: 18px; border: 1px solid #ddd; border-radius: 16px; }
-    .meta { display:flex; gap:14px; flex-wrap:wrap; color:#444; }
+    .card { padding: 18px; border: 1px solid #ddd; border-radius: 16px; background:#fff; }
+    .meta { display:flex; gap:14px; flex-wrap:wrap; color:#444; justify-content:center; }
     .word { font-size: 44px; font-weight: 800; margin: 18px 0 8px; word-break: break-word; text-align:center; }
     .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; justify-content:center; }
     button { padding: 12px 18px; border-radius: 14px; border: 1px solid #ccc; cursor:pointer; background:#fff; font-size:16px; }
     button:disabled { opacity:.55; cursor:not-allowed; }
     dialog { border:none; border-radius:16px; padding:16px; width:min(560px, 92vw); }
     .small { font-size: 13px; color:#666; text-align:center; }
+    .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 8px; }
+    .modeWrap { display:none; }
+    .modeBtn { min-width: 240px; }
   </style>
 </head>
 <body>
 
   <div class="card">
-    <div class="meta">
-      <div>⏱ <b id="timer">00:00</b></div>
-      <div>📌 Показано: <b id="shown">0</b></div>
-      <div>✅ Да: <b id="yes">0</b></div>
-      <div>❌ Нет: <b id="no">0</b></div>
+
+    <!-- Экран выбора режима -->
+    <div id="modeScreen" class="modeWrap">
+      <p class="title">Выберите режим</p>
+      <div class="small">Для мероприятий используйте «Ведущий» — листаете слова сами.</div>
+      <div class="row" style="margin-top:16px;">
+        <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
+        <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button id="btnModeClose">Закрыть</button>
+      </div>
     </div>
 
-    <div id="word" class="word">Нажми «Старт»</div>
-    <div class="small">Слова берутся из Google Таблицы. Повторов в одной игре нет.</div>
+    <!-- Экран игры -->
+    <div id="gameScreen">
+      <div class="meta">
+        <div>⏱ <b id="timer">00:00</b></div>
+        <div>📌 Показано: <b id="shown">0</b></div>
+        <div>✅ Да: <b id="yes">0</b></div>
+        <div>❌ Нет: <b id="no">0</b></div>
+      </div>
 
-    <div class="row">
-      <button id="btnStart">▶ Старт</button>
-      <button id="btnYes" disabled>Да</button>
-      <button id="btnNo" disabled>Нет</button>
-      <button id="btnNext" disabled>Следующее</button>
-      <button id="btnEnd" disabled>⛔ Завершить</button>
+      <div id="word" class="word">Нажми «Старт»</div>
+      <div class="small" id="hint">Слова берутся из Google Таблицы. Повторов в одной игре нет.</div>
+
+      <div class="row">
+        <button id="btnStart">▶ Старт</button>
+        <button id="btnYes" disabled>Да</button>
+        <button id="btnNo" disabled>Нет</button>
+        <button id="btnNext" disabled>Следующее</button>
+        <button id="btnEnd" disabled>⛔ Завершить</button>
+      </div>
     </div>
   </div>
 
@@ -57,6 +77,9 @@
     tg.expand();
   }
 
+  // режимы: "player" | "host"
+  let gameMode = null;
+
   let deck = [];
   let used = [];
   let current = null;
@@ -71,12 +94,19 @@
   const elShown = document.getElementById("shown");
   const elYes   = document.getElementById("yes");
   const elNo    = document.getElementById("no");
+  const elHint  = document.getElementById("hint");
 
   const btnStart = document.getElementById("btnStart");
   const btnYes   = document.getElementById("btnYes");
   const btnNo    = document.getElementById("btnNo");
   const btnNext  = document.getElementById("btnNext");
   const btnEnd   = document.getElementById("btnEnd");
+
+  const modeScreen = document.getElementById("modeScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const btnModePlayer = document.getElementById("btnModePlayer");
+  const btnModeHost = document.getElementById("btnModeHost");
+  const btnModeClose = document.getElementById("btnModeClose");
 
   const dlg = document.getElementById("statsDlg");
   const statsText = document.getElementById("statsText");
@@ -93,6 +123,222 @@
 
   function fmt(ms){
     const s = Math.max(0, Math.floor(ms/1000));
-    const m = Strin
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const r = String(s%60).padStart(2,'0');
+    return `${m}:${r}`;
+  }
 
+  function uiStats(){
+    elShown.textContent = stats.shown;
+    elYes.textContent = stats.yes;
+    elNo.textContent = stats.no;
+  }
 
+  function startTimer(){
+    startedAt = Date.now();
+    timerId = setInterval(()=> {
+      elTimer.textContent = fmt(Date.now() - startedAt);
+    }, 250);
+  }
+
+  function stopTimer(){
+    if(timerId) clearInterval(timerId);
+    timerId = null;
+  }
+
+  async function loadWords(){
+    const r = await fetch(API_URL, { cache: "no-store" });
+    if(!r.ok) throw new Error("Не удалось загрузить слова");
+    const data = await r.json();
+    const words = Array.isArray(data.words) ? data.words : [];
+    const clean = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
+    if(clean.length === 0) throw new Error("Список слов пуст");
+    deck = shuffle(clean);
+  }
+
+  function applyModeUI(){
+    if (gameMode === "player") {
+      btnYes.style.display = "";
+      btnNo.style.display = "";
+      btnNext.style.display = "none";     // в одиночном режиме не нужен
+      elHint.textContent = "Одиночный режим: нажимайте Да/Нет — слова сменяются автоматически.";
+    } else if (gameMode === "host") {
+      btnYes.style.display = "none";
+      btnNo.style.display = "none";
+      btnNext.style.display = "";         // ведущий листает
+      elHint.textContent = "Режим ведущего: нажимайте «Следующее» — ответы Да/Нет не нужны.";
+    }
+  }
+
+  function nextWord(){
+    if (deck.length === 0) {
+      endGame("Слова закончились");
+      return;
+    }
+
+    current = deck.pop();
+    used.push(current);
+    stats.shown += 1;
+
+    elWord.textContent = current;
+    uiStats();
+
+    // В host-режиме после показа слова кнопка Next должна быть доступна
+    if (gameMode === "host") {
+      btnNext.disabled = false;
+    }
+  }
+
+  function resetGame(){
+    deck = [];
+    used = [];
+    current = null;
+    stats = { shown: 0, yes: 0, no: 0 };
+    uiStats();
+    elTimer.textContent = "00:00";
+    elWord.textContent = "Нажми «Старт»";
+    stopTimer();
+
+    btnStart.disabled = false;
+    btnEnd.disabled = true;
+
+    // по умолчанию (потом применится applyModeUI)
+    btnYes.disabled = true;
+    btnNo.disabled = true;
+    btnNext.disabled = true;
+
+    if (tg) tg.MainButton.hide();
+  }
+
+  function endGame(reason){
+    stopTimer();
+
+    btnYes.disabled = true;
+    btnNo.disabled = true;
+    btnNext.disabled = true;
+    btnEnd.disabled = true;
+    btnStart.disabled = false;
+
+    const duration = startedAt ? (Date.now() - startedAt) : 0;
+    const totalAnswers = stats.yes + stats.no;
+    const yesPct = totalAnswers ? Math.round((stats.yes / totalAnswers) * 100) : 0;
+
+    const modeTitle = (gameMode === "host") ? "🎤 Ведущий" : "👤 Одиночный";
+
+    statsText.innerHTML = `
+      <p><b>Режим:</b> ${modeTitle}</p>
+      <p><b>Причина:</b> ${reason}</p>
+      <p><b>Время:</b> ${fmt(duration)}</p>
+      <p><b>Слов показано:</b> ${stats.shown}</p>
+      <p><b>Да:</b> ${stats.yes} &nbsp; <b>Нет:</b> ${stats.no}</p>
+      <p><b>% «Да»:</b> ${yesPct}%</p>
+    `;
+
+    dlg.showModal();
+
+    if (tg) {
+      tg.sendData(JSON.stringify({
+        type: "game_result",
+        mode: gameMode || "player",
+        reason,
+        durationSec: Math.floor(duration / 1000),
+        shown: stats.shown,
+        yes: stats.yes,
+        no: stats.no
+      }));
+
+      tg.MainButton.setText("Закрыть");
+      tg.MainButton.show();
+      tg.MainButton.onClick(() => tg.close());
+    }
+  }
+
+  // --- Режимы ---
+  function showModeScreen(){
+    modeScreen.style.display = "block";
+    gameScreen.style.display = "none";
+  }
+
+  function hideModeScreen(){
+    modeScreen.style.display = "none";
+    gameScreen.style.display = "block";
+  }
+
+  function selectMode(mode){
+    gameMode = mode;
+    hideModeScreen();
+    applyModeUI();
+    resetGame();
+  }
+
+  btnModePlayer.addEventListener("click", () => selectMode("player"));
+  btnModeHost.addEventListener("click", () => selectMode("host"));
+  btnModeClose.addEventListener("click", () => {
+    if (tg) tg.close();
+  });
+
+  // --- Кнопки игры ---
+  btnStart.addEventListener("click", async () => {
+    if (!gameMode) {
+      showModeScreen();
+      return;
+    }
+
+    resetGame();
+    btnStart.disabled = true;
+    btnEnd.disabled = false;
+
+    try {
+      await loadWords();
+      startTimer();
+
+      // подготовка кнопок по режиму
+      if (gameMode === "player") {
+        btnYes.disabled = false;
+        btnNo.disabled = false;
+        btnNext.disabled = true;
+      } else {
+        btnYes.disabled = true;
+        btnNo.disabled = true;
+        btnNext.disabled = false; // ведущий может сразу листать
+      }
+
+      nextWord();
+    } catch (e) {
+      endGame("Ошибка: " + e.message);
+    }
+  });
+
+  // 👤 Одиночный: Да/Нет → сразу следующее слово
+  btnYes.addEventListener("click", () => {
+    if (!current || gameMode !== "player") return;
+    stats.yes += 1;
+    uiStats();
+    nextWord();
+  });
+
+  btnNo.addEventListener("click", () => {
+    if (!current || gameMode !== "player") return;
+    stats.no += 1;
+    uiStats();
+    nextWord();
+  });
+
+  // 🎤 Ведущий: листаем вручную
+  btnNext.addEventListener("click", () => {
+    if (gameMode !== "host") return;
+    nextWord();
+  });
+
+  btnEnd.addEventListener("click", () => endGame("Игра завершена пользователем"));
+
+  btnClose.addEventListener("click", () => dlg.close());
+  btnRestart.addEventListener("click", () => { dlg.close(); resetGame(); });
+
+  // стартовый экран — выбор режима
+  showModeScreen();
+  resetGame();
+</script>
+
+</body>
+</html>
