@@ -82,6 +82,8 @@
 
   let deck = [];
   let used = [];
+  let positivePhrases = [];
+let negativePhrases = [];
   let current = null;
 
   let startedAt = null;
@@ -146,15 +148,23 @@
     timerId = null;
   }
 
-  async function loadWords(){
-    const r = await fetch(API_URL, { cache: "no-store" });
-    if(!r.ok) throw new Error("Не удалось загрузить слова");
-    const data = await r.json();
-    const words = Array.isArray(data.words) ? data.words : [];
-    const clean = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
-    if(clean.length === 0) throw new Error("Список слов пуст");
-    deck = shuffle(clean);
-  }
+async function loadWords(){
+  const r = await fetch(API_URL, { cache: "no-store" });
+  if(!r.ok) throw new Error("Не удалось загрузить данные");
+  const data = await r.json();
+
+  const words = Array.isArray(data.words) ? data.words : [];
+  const pos   = Array.isArray(data.positive) ? data.positive : [];
+  const neg   = Array.isArray(data.negative) ? data.negative : [];
+
+  const cleanWords = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
+  if(cleanWords.length === 0) throw new Error("Список слов пуст");
+
+  deck = shuffle(cleanWords);
+
+  positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
+  negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
+}
 
   function applyModeUI(){
     if (gameMode === "player") {
@@ -273,6 +283,10 @@
   btnModeHost.addEventListener("click", () => selectMode("host"));
   btnModeClose.addEventListener("click", () => { if (tg) tg.close(); });
 
+  function pickRandom(arr, fallback) {
+  if (!Array.isArray(arr) || arr.length === 0) return fallback;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
   // --- Кнопки игры ---
   btnStart.addEventListener("click", async () => {
     if (!gameMode) {
@@ -304,29 +318,37 @@
   // 👤 Одиночный: Да/Нет → сразу следующее слово
   // 🎤 Ведущий: Да/Нет → только считаем, НЕ листаем
   btnYes.addEventListener("click", () => {
-    if (!current) return;
-    stats.yes += 1;
-    uiStats();
+  if (!current) return;
 
-    if (gameMode === "player") {
-      nextWord();
-    } else {
-      // host: ведущий сам нажмёт "Следующее"
-      btnNext.disabled = false;
-    }
-  });
+  stats.yes += 1;
+  uiStats();
 
-  btnNo.addEventListener("click", () => {
-    if (!current) return;
-    stats.no += 1;
-    uiStats();
+  const phrase = pickRandom(positivePhrases, "Отлично! Продолжаем 🙂");
+  hostSay(phrase);
 
-    if (gameMode === "player") {
-      nextWord();
-    } else {
-      btnNext.disabled = false;
-    }
-  });
+  if (gameMode === "player") {
+    setTimeout(() => nextWord(), 400);
+  } else {
+    // host: ведущий сам нажмёт "Следующее"
+    btnNext.disabled = false;
+  }
+});
+
+btnNo.addEventListener("click", () => {
+  if (!current) return;
+
+  stats.no += 1;
+  uiStats();
+
+  const phrase = pickRandom(negativePhrases, "Понял(а)! Двигаемся дальше 😅");
+  hostSay(phrase);
+
+  if (gameMode === "player") {
+    setTimeout(() => nextWord(), 400);
+  } else {
+    btnNext.disabled = false;
+  }
+});
 
   // 🎤 Ведущий листает вручную
   btnNext.addEventListener("click", () => {
@@ -346,3 +368,4 @@
 
 </body>
 </html>
+
