@@ -16,38 +16,20 @@
     .small { font-size: 13px; color:#666; text-align:center; margin-top: 8px; user-select:none; }
     .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 10px; }
 
-    /* Экран выбора режима (оверлей) */
     .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,.35);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 999;
+      position: fixed; inset: 0; background: rgba(0,0,0,.35);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
     }
     .modal {
-      width: min(560px, 96vw);
-      background:#fff;
-      border-radius: 18px;
-      padding: 16px;
+      width: min(560px, 96vw); background:#fff; border-radius: 18px; padding: 16px;
       box-shadow: 0 20px 50px rgba(0,0,0,.2);
     }
     .modeBtn { min-width: 220px; }
 
-    /* Реплика */
     .reaction {
-      margin-top: 10px;
-      padding: 14px 18px;
-      border-radius: 14px;
-      background: #eef1ff;
-      font-size: 22px;
-      font-weight: 700;
-      text-align: center;
-
-      opacity: 0;
-      transform: translateY(6px);
+      margin-top: 10px; padding: 14px 18px; border-radius: 14px;
+      background: #eef1ff; font-size: 22px; font-weight: 700; text-align: center;
+      opacity: 0; transform: translateY(6px);
       transition: opacity .25s ease, transform .25s ease;
       min-height: 30px;
     }
@@ -55,25 +37,14 @@
     .reaction.hide { opacity: 0; transform: translateY(-6px); }
 
     .errorBox {
-      margin-top: 10px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: #ffecec;
-      color: #b00020;
-      font-weight: 700;
-      text-align: center;
-      display:none;
-      white-space: pre-line;
+      margin-top: 10px; padding: 12px 14px; border-radius: 12px;
+      background: #ffecec; color: #b00020; font-weight: 700; text-align: center;
+      display:none; white-space: pre-line;
     }
 
     .modeBadge{
-      display:inline-block;
-      padding:6px 10px;
-      border-radius:999px;
-      background:#f1f3ff;
-      font-weight:700;
-      color:#333;
-      margin: 10px auto 0;
+      display:inline-block; padding:6px 10px; border-radius:999px;
+      background:#f1f3ff; font-weight:700; color:#333; margin: 10px auto 0;
     }
     .badgeWrap{ text-align:center; }
   </style>
@@ -109,7 +80,6 @@
   <div class="small">Слова (A) и реплики (B/C) берутся из Google Таблицы. Повторов в одной игре нет.</div>
 </div>
 
-<!-- Оверлей выбора режима -->
 <div id="modeOverlay" class="overlay">
   <div class="modal">
     <p class="title">Выберите режим</p>
@@ -122,13 +92,12 @@
 </div>
 
 <script>
-  // ⚠️ Вставь ТВОЮ реальную ссылку /exec (где в браузере видно JSON words/positive/negative)
-  const API_URL = "https://script.google.com/macros/s/AKfycby3-rJisqGZmoKrfWWKVshmYvgX_2i5aILy0gRm4E6VYTkLa0iI7HFpqL9GXMMjcj2Z/exec";
+  // Вставь свою реальную /exec ссылку
+  const API_URL = "PASTE_YOUR_EXEC_URL_HERE";
 
   const tg = window.Telegram?.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
 
-  // "player" | "host"
   let gameMode = null;
 
   let wordDeck = [];
@@ -182,25 +151,21 @@
     elError.style.display = "none";
   }
 
+  function openMode(){ modeOverlay.style.display = "flex"; }
+  function closeMode(){ modeOverlay.style.display = "none"; }
+
   function setMode(mode){
     gameMode = mode;
     const title = mode === "host" ? "🎤 Ведущий" : "👤 Одиночный";
     elModeBadge.textContent = "Режим: " + title;
-
-    modeOverlay.style.display = "none";
-    // сбросим состояние интерфейса, но режим НЕ трогаем
+    closeMode();
     resetRoundState();
-  }
-
-  function openMode(){
-    modeOverlay.style.display = "flex";
   }
 
   btnModePlayer.addEventListener("click", () => setMode("player"));
   btnModeHost.addEventListener("click", () => setMode("host"));
 
   function resetRoundState(){
-    // НЕ трогаем gameMode!
     wordDeck = [];
     positiveDeck = [];
     negativeDeck = [];
@@ -236,6 +201,46 @@
     }, 250);
   }
 
+  function getDurationSec(){
+    if (!startedAt) return 0;
+    return Math.floor((Date.now() - startedAt) / 1000);
+  }
+
+  function sendResultToBot(reason){
+    if (!tg) return;
+    const payload = {
+      type: "game_result",
+      mode: gameMode || "player",
+      reason: reason || "finished",
+      durationSec: getDurationSec(),
+      shown: stats.shown,
+      yes: stats.yes,
+      no: stats.no
+    };
+    tg.sendData(JSON.stringify(payload));
+  }
+
+  function finishGame(reason){
+    if (timerId) clearInterval(timerId);
+    timerId = null;
+
+    // отправляем статистику в бота
+    sendResultToBot(reason);
+
+    // блокируем UI
+    btnYes.disabled = true;
+    btnNo.disabled = true;
+    btnNext.disabled = true;
+    btnEnd.disabled = true;
+    btnStart.disabled = false;
+
+    // показываем финальную реплику, затем закрываем WebApp (вернёт в чат)
+    showReaction(reason === "words_finished" ? "Слова закончились ✅" : "Игра завершена ✅", () => {
+      // закрываем webapp и возвращаем в чат
+      if (tg) tg.close();
+    });
+  }
+
   async function loadData(){
     if (!API_URL || API_URL.includes("PASTE_YOUR_EXEC_URL_HERE")) {
       throw new Error("Не вставлена ссылка API_URL.\nОткрой index.html и замени API_URL на твою /exec ссылку.");
@@ -260,13 +265,7 @@
 
   function nextWord(){
     if(wordDeck.length === 0){
-      showReaction("Слова закончились ✅", () => {
-        btnYes.disabled = true;
-        btnNo.disabled = true;
-        btnNext.disabled = true;
-        btnEnd.disabled = true;
-        btnStart.disabled = false;
-      });
+      finishGame("words_finished");
       return;
     }
 
@@ -282,7 +281,7 @@
     if (gameMode === "host") btnNext.disabled = true; // ждём ответ
   }
 
-  // ----- Реплика: плавно показать -> подержать -> скрыть -> onDone
+  // ----- Реплика
   let reactionTimer = null;
 
   function hideReaction(immediate=false){
@@ -344,10 +343,7 @@
       return;
     }
 
-    // сброс только раунда
     resetRoundState();
-    // вернём режим обратно (resetRoundState его не трогает)
-    // просто запускаем
 
     btnStart.disabled = true;
     btnEnd.disabled = false;
@@ -396,16 +392,7 @@
   });
 
   btnEnd.addEventListener("click", () => {
-    if (timerId) clearInterval(timerId);
-    timerId = null;
-
-    showReaction("Игра завершена ✅", () => {
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      btnNext.disabled = true;
-      btnEnd.disabled = true;
-      btnStart.disabled = false;
-    });
+    finishGame("user_end");
   });
 
   // init
@@ -414,4 +401,3 @@
 </script>
 </body>
 </html>
-
