@@ -193,15 +193,25 @@
 
     // Отправим статистику в бота (если бот умеет принимать web_app_data)
     if (tg) {
-      tg.sendData(JSON.stringify({
-  mode: gameMode,
-  durationSec,
-  shown,
-  yes,
-  no
-}));
+      tg.sendData(JSON.stringify(result));
       tg.MainButton.setText("Закрыть");
       tg.MainButton.show();
+      // Отправка статистики в Telegram-бота (в чат)
+if (tg) {
+  const durationSec = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
+
+  const payload = {
+    type: "game_result",
+    mode: gameMode || "player",   // пока можно оставить "player"
+    reason: reason || "finished",
+    durationSec,
+    shown: stats.shown || 0,
+    yes: stats.yes || 0,
+    no: stats.no || 0
+  };
+
+  tg.sendData(JSON.stringify(payload));
+}
       tg.MainButton.onClick(() => tg.close());
     }
   }
@@ -249,3 +259,4 @@
 </body>
 
 </html>
+
