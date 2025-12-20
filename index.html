@@ -5,382 +5,280 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Word Game</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
   <style>
-    body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 14px; }
-    .card { padding: 18px; border: 1px solid #ddd; border-radius: 16px; background:#fff; }
-    .meta { display:flex; gap:14px; flex-wrap:wrap; color:#444; justify-content:center; }
-    .word { font-size: 44px; font-weight: 800; margin: 18px 0 8px; word-break: break-word; text-align:center; }
-    .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; justify-content:center; }
-    button { padding: 12px 18px; border-radius: 14px; border: 1px solid #ccc; cursor:pointer; background:#fff; font-size:16px; }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-    dialog { border:none; border-radius:16px; padding:16px; width:min(560px, 92vw); }
-    .small { font-size: 13px; color:#666; text-align:center; }
-    .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 8px; }
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 720px;
+      margin: 24px auto;
+      padding: 0 14px;
+      background: #f6f7fb;
+    }
+
+    .card {
+      padding: 18px;
+      border-radius: 16px;
+      background:#fff;
+      box-shadow: 0 10px 30px rgba(0,0,0,.08);
+    }
+
+    .meta {
+      display:flex;
+      gap:14px;
+      flex-wrap:wrap;
+      color:#444;
+      justify-content:center;
+    }
+
+    .word {
+      font-size: 44px;
+      font-weight: 800;
+      margin: 22px 0 14px;
+      text-align:center;
+      min-height: 56px;
+    }
+
+    .row {
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:14px;
+      justify-content:center;
+    }
+
+    button {
+      padding: 12px 20px;
+      border-radius: 14px;
+      border: 1px solid #ccc;
+      background:#fff;
+      font-size:16px;
+      cursor:pointer;
+    }
+
+    button:disabled {
+      opacity:.5;
+      cursor:not-allowed;
+    }
+
+    .reaction {
+      margin-top: 12px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: #eef1ff;
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity .25s ease, transform .25s ease;
+    }
+
+    .reaction.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reaction.hide {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    .title {
+      font-size:20px;
+      font-weight:700;
+      text-align:center;
+      margin-bottom:8px;
+    }
+
     .modeWrap { display:none; }
-    .modeBtn { min-width: 240px; }
+    .modeBtn { min-width: 220px; }
+
+    dialog {
+      border:none;
+      border-radius:16px;
+      padding:16px;
+      width:min(560px, 92vw);
+    }
   </style>
 </head>
 <body>
 
-  <div class="card">
+<div class="card">
 
-    <!-- Экран выбора режима -->
-    <div id="modeScreen" class="modeWrap">
-      <p class="title">Выберите режим</p>
-      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.</div>
-      <div class="row" style="margin-top:16px;">
-        <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
-        <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
-      </div>
-      <div class="row" style="margin-top:12px;">
-        <button id="btnModeClose">Закрыть</button>
-      </div>
-    </div>
-
-    <!-- Экран игры -->
-    <div id="gameScreen">
-      <div class="meta">
-        <div>⏱ <b id="timer">00:00</b></div>
-        <div>📌 Показано: <b id="shown">0</b></div>
-        <div>✅ Да: <b id="yes">0</b></div>
-        <div>❌ Нет: <b id="no">0</b></div>
-      </div>
-
-      <div id="word" class="word">Нажми «Старт»</div>
-      <div class="small" id="hint">Слова берутся из Google Таблицы. Повторов в одной игре нет.</div>
-
-      <div class="row">
-        <button id="btnStart">▶ Старт</button>
-        <button id="btnYes" disabled>Да</button>
-        <button id="btnNo" disabled>Нет</button>
-        <button id="btnNext" disabled>Следующее</button>
-        <button id="btnEnd" disabled>⛔ Завершить</button>
-      </div>
+  <!-- Выбор режима -->
+  <div id="modeScreen" class="modeWrap">
+    <p class="title">Выберите режим</p>
+    <div class="row">
+      <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
+      <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
     </div>
   </div>
 
-  <dialog id="statsDlg">
-    <h3>Статистика</h3>
-    <div id="statsText"></div>
-    <div class="row">
-      <button id="btnClose">Закрыть</button>
-      <button id="btnRestart">Начать заново</button>
+  <!-- Игра -->
+  <div id="gameScreen">
+    <div class="meta">
+      <div>⏱ <b id="timer">00:00</b></div>
+      <div>📌 <b id="shown">0</b></div>
+      <div>✅ <b id="yes">0</b></div>
+      <div>❌ <b id="no">0</b></div>
     </div>
-  </dialog>
+
+    <div id="word" class="word">Нажми «Старт»</div>
+
+    <div id="reaction" class="reaction"></div>
+
+    <div class="row">
+      <button id="btnStart">▶ Старт</button>
+      <button id="btnYes" disabled>Да</button>
+      <button id="btnNo" disabled>Нет</button>
+      <button id="btnNext" disabled>Следующее</button>
+      <button id="btnEnd" disabled>⛔ Завершить</button>
+    </div>
+  </div>
+</div>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbyxYorFnLQDlwhSFN8bg39h94wfULrXy6KajX761yrb5ef5v2IaawoNZmW795jasm";
+const API_URL = "ВСТАВЬ_СЮДА_НОВУЮ_EXEC_ССЫЛКУ";
 
-  const tg = window.Telegram?.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
 
-  // режимы: "player" | "host"
-  let gameMode = null;
+let gameMode = null;
+let deck = [];
+let current = null;
 
-  let deck = [];
-  let used = [];
-  let current = null;
+let positiveDeck = [];
+let negativeDeck = [];
 
-  // реплики из таблицы
-  let positivePhrases = [];
-  let negativePhrases = [];
-  // колоды реплик (не повторяются в рамках игры)
-  let positiveDeck = [];
-  let negativeDeck = [];
+let stats = { shown:0, yes:0, no:0 };
+let startedAt = null;
+let timerId = null;
 
-  let startedAt = null;
-  let timerId = null;
+const elWord = document.getElementById("word");
+const elReaction = document.getElementById("reaction");
+const elShown = document.getElementById("shown");
+const elYes = document.getElementById("yes");
+const elNo = document.getElementById("no");
+const elTimer = document.getElementById("timer");
 
-  let stats = { shown: 0, yes: 0, no: 0 };
+const btnStart = document.getElementById("btnStart");
+const btnYes = document.getElementById("btnYes");
+const btnNo = document.getElementById("btnNo");
+const btnNext = document.getElementById("btnNext");
+const btnEnd = document.getElementById("btnEnd");
 
-  const elTimer = document.getElementById("timer");
-  const elWord  = document.getElementById("word");
-  const elShown = document.getElementById("shown");
-  const elYes   = document.getElementById("yes");
-  const elNo    = document.getElementById("no");
-  const elHint  = document.getElementById("hint");
+const modeScreen = document.getElementById("modeScreen");
+const gameScreen = document.getElementById("gameScreen");
+const btnModePlayer = document.getElementById("btnModePlayer");
+const btnModeHost = document.getElementById("btnModeHost");
 
-  const btnStart = document.getElementById("btnStart");
-  const btnYes   = document.getElementById("btnYes");
-  const btnNo    = document.getElementById("btnNo");
-  const btnNext  = document.getElementById("btnNext");
-  const btnEnd   = document.getElementById("btnEnd");
+function shuffle(a){ return a.sort(()=>Math.random()-0.5); }
 
-  const modeScreen = document.getElementById("modeScreen");
-  const gameScreen = document.getElementById("gameScreen");
-  const btnModePlayer = document.getElementById("btnModePlayer");
-  const btnModeHost = document.getElementById("btnModeHost");
-  const btnModeClose = document.getElementById("btnModeClose");
+function uiStats(){
+  elShown.textContent = stats.shown;
+  elYes.textContent = stats.yes;
+  elNo.textContent = stats.no;
+}
 
-  const dlg = document.getElementById("statsDlg");
-  const statsText = document.getElementById("statsText");
-  const btnClose = document.getElementById("btnClose");
-  const btnRestart = document.getElementById("btnRestart");
+function startTimer(){
+  startedAt = Date.now();
+  timerId = setInterval(()=>{
+    const s = Math.floor((Date.now()-startedAt)/1000);
+    elTimer.textContent = String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  },250);
+}
 
-  function shuffle(a){
-    for(let i=a.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [a[i],a[j]]=[a[j],a[i]];
-    }
-    return a;
-  }
+async function loadWords(){
+  const r = await fetch(API_URL,{cache:"no-store"});
+  const d = await r.json();
+  deck = shuffle([...d.words]);
+  positiveDeck = shuffle([...d.positive]);
+  negativeDeck = shuffle([...d.negative]);
+}
 
-  function fmt(ms){
-    const s = Math.max(0, Math.floor(ms/1000));
-    const m = String(Math.floor(s/60)).padStart(2,'0');
-    const r = String(s%60).padStart(2,'0');
-    return `${m}:${r}`;
-  }
+function nextWord(){
+  if(!deck.length){ endGame(); return; }
+  current = deck.pop();
+  stats.shown++;
+  elWord.textContent = current;
+  uiStats();
+  btnYes.disabled = false;
+  btnNo.disabled = false;
+}
 
-  function uiStats(){
-    elShown.textContent = stats.shown;
-    elYes.textContent = stats.yes;
-    elNo.textContent = stats.no;
-  }
+let reactionTimer = null;
 
-  // ✅ упрощённая надёжная версия (реплики гарантированно видны)
-  function hostSay(text){
-    elHint.textContent = text;
-  }
+function showReaction(text, onDone){
+  elReaction.textContent = text;
+  elReaction.classList.remove("hide");
+  elReaction.classList.add("show");
 
-  function startTimer(){
-    startedAt = Date.now();
-    timerId = setInterval(()=> {
-      elTimer.textContent = fmt(Date.now() - startedAt);
-    }, 250);
-  }
+  btnYes.disabled = true;
+  btnNo.disabled = true;
 
-  function stopTimer(){
-    if(timerId) clearInterval(timerId);
-    timerId = null;
-  }
+  clearTimeout(reactionTimer);
+  reactionTimer = setTimeout(()=>{
+    elReaction.classList.remove("show");
+    elReaction.classList.add("hide");
 
-  async function loadWords(){
-    const r = await fetch(API_URL, { cache: "no-store" });
-    if(!r.ok) throw new Error("Не удалось загрузить данные");
-    const data = await r.json();
+    setTimeout(()=>{
+      elReaction.textContent = "";
+      if(onDone) onDone();
+    },250);
 
-    const words = Array.isArray(data.words) ? data.words : [];
-    const pos   = Array.isArray(data.positive) ? data.positive : [];
-    const neg   = Array.isArray(data.negative) ? data.negative : [];
+  },1000);
+}
 
-    const cleanWords = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
-    if(cleanWords.length === 0) throw new Error("Список слов пуст");
-    deck = shuffle(cleanWords);
+function takePositive(){
+  return positiveDeck.length ? positiveDeck.pop() : "Отлично!";
+}
+function takeNegative(){
+  return negativeDeck.length ? negativeDeck.pop() : "Понятно!";
+}
 
-    positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
-    negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
+function endGame(){
+  clearInterval(timerId);
+  alert("Игра завершена");
+}
 
-    // готовим колоды реплик на игру (не повторяются, пока не закончатся)
-    positiveDeck = shuffle([...positivePhrases]);
-    negativeDeck = shuffle([...negativePhrases]);
-  }
+btnStart.onclick = async ()=>{
+  if(!gameMode){ modeScreen.style.display="block"; return; }
+  await loadWords();
+  startTimer();
+  btnStart.disabled=true;
+  btnEnd.disabled=false;
+  nextWord();
+};
 
-  function applyModeUI(){
-    if (gameMode === "player") {
-      hostSay("Одиночный режим: нажимайте Да/Нет — слово сменится автоматически.");
-      btnNext.style.display = "none";
-    } else if (gameMode === "host") {
-      hostSay("Режим ведущего: Да/Нет учитываются, а «Следующее» нажимает ведущий.");
-      btnNext.style.display = "";
-    }
-  }
-
-  function takePositivePhrase(){
-    if (positiveDeck.length === 0) positiveDeck = shuffle([...positivePhrases]);
-    return positiveDeck.length ? positiveDeck.pop() : "Отлично! Продолжаем 🙂";
-  }
-
-  function takeNegativePhrase(){
-    if (negativeDeck.length === 0) negativeDeck = shuffle([...negativePhrases]);
-    return negativeDeck.length ? negativeDeck.pop() : "Понял(а)! Двигаемся дальше 😅";
-  }
-
-  function nextWord(){
-    if (deck.length === 0) {
-      endGame("Слова закончились");
-      return;
-    }
-
-    current = deck.pop();
-    used.push(current);
-    stats.shown += 1;
-
-    elWord.textContent = current;
-    uiStats();
-
-    if (gameMode === "host") {
-      // на новом слове снова можно отвечать
-      btnYes.disabled = false;
-      btnNo.disabled = false;
-      btnNext.disabled = false;
-    }
-  }
-
-  function resetGame(){
-    deck = [];
-    used = [];
-    current = null;
-    stats = { shown: 0, yes: 0, no: 0 };
-    uiStats();
-    elTimer.textContent = "00:00";
-    elWord.textContent = "Нажми «Старт»";
-    stopTimer();
-
-    positiveDeck = [];
-    negativeDeck = [];
-
-    btnStart.disabled = false;
-    btnEnd.disabled = true;
-
-    btnYes.disabled = true;
-    btnNo.disabled = true;
-    btnNext.disabled = true;
-
-    if (tg) tg.MainButton.hide();
-  }
-
-  function endGame(reason){
-    stopTimer();
-
-    btnYes.disabled = true;
-    btnNo.disabled = true;
-    btnNext.disabled = true;
-    btnEnd.disabled = true;
-    btnStart.disabled = false;
-
-    const duration = startedAt ? (Date.now() - startedAt) : 0;
-    const totalAnswers = stats.yes + stats.no;
-    const yesPct = totalAnswers ? Math.round((stats.yes / totalAnswers) * 100) : 0;
-
-    const modeTitle = (gameMode === "host") ? "🎤 Ведущий" : "👤 Одиночный";
-
-    statsText.innerHTML = `
-      <p><b>Режим:</b> ${modeTitle}</p>
-      <p><b>Причина:</b> ${reason}</p>
-      <p><b>Время:</b> ${fmt(duration)}</p>
-      <p><b>Слов показано:</b> ${stats.shown}</p>
-      <p><b>Да:</b> ${stats.yes} &nbsp; <b>Нет:</b> ${stats.no}</p>
-      <p><b>% «Да»:</b> ${yesPct}%</p>
-    `;
-
-    dlg.showModal();
-    hostSay("Игра завершена. Спасибо ✨");
-
-    if (tg) {
-      tg.sendData(JSON.stringify({
-        type: "game_result",
-        mode: gameMode || "player",
-        reason,
-        durationSec: Math.floor(duration / 1000),
-        shown: stats.shown,
-        yes: stats.yes,
-        no: stats.no
-      }));
-
-      tg.MainButton.setText("Закрыть");
-      tg.MainButton.show();
-      tg.MainButton.onClick(() => tg.close());
-    }
-  }
-
-  // --- Режимы ---
-  function showModeScreen(){
-    modeScreen.style.display = "block";
-    gameScreen.style.display = "none";
-  }
-
-  function hideModeScreen(){
-    modeScreen.style.display = "none";
-    gameScreen.style.display = "block";
-  }
-
-  function selectMode(mode){
-    gameMode = mode;
-    hideModeScreen();
-    applyModeUI();
-    resetGame();
-  }
-
-  btnModePlayer.addEventListener("click", () => selectMode("player"));
-  btnModeHost.addEventListener("click", () => selectMode("host"));
-  btnModeClose.addEventListener("click", () => { if (tg) tg.close(); });
-
-  // --- Кнопки игры ---
-  btnStart.addEventListener("click", async () => {
-    if (!gameMode) { showModeScreen(); return; }
-
-    resetGame();
-    btnStart.disabled = true;
-    btnEnd.disabled = false;
-
-    try {
-      await loadWords();
-      startTimer();
-
-      btnYes.disabled = false;
-      btnNo.disabled = false;
-
-      btnNext.disabled = (gameMode !== "host");
-      nextWord();
-    } catch (e) {
-      endGame("Ошибка: " + e.message);
-    }
+btnYes.onclick = ()=>{
+  stats.yes++; uiStats();
+  showReaction(takePositive(), ()=>{
+    if(gameMode==="player") nextWord();
+    else btnNext.disabled=false;
   });
+};
 
-  // ✅ Без setTimeout: сначала меняем слово, потом показываем реплику (надёжно в Telegram WebView)
-  btnYes.addEventListener("click", () => {
-    if (!current) return;
-
-    stats.yes += 1;
-    uiStats();
-
-    if (gameMode === "player") {
-      nextWord();               // ← слово меняется сразу
-      hostSay(takePositivePhrase()); // ← затем реплика
-    } else {
-      hostSay(takePositivePhrase());
-      // host: один ответ на слово
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      btnNext.disabled = false;
-    }
+btnNo.onclick = ()=>{
+  stats.no++; uiStats();
+  showReaction(takeNegative(), ()=>{
+    if(gameMode==="player") nextWord();
+    else btnNext.disabled=false;
   });
+};
 
-  btnNo.addEventListener("click", () => {
-    if (!current) return;
+btnNext.onclick = ()=> nextWord();
 
-    stats.no += 1;
-    uiStats();
+btnModePlayer.onclick = ()=>{
+  gameMode="player";
+  modeScreen.style.display="none";
+};
 
-    if (gameMode === "player") {
-      nextWord();                // ← слово меняется сразу
-      hostSay(takeNegativePhrase()); // ← затем реплика
-    } else {
-      hostSay(takeNegativePhrase());
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      btnNext.disabled = false;
-    }
-  });
+btnModeHost.onclick = ()=>{
+  gameMode="host";
+  modeScreen.style.display="none";
+};
 
-  // 🎤 Ведущий листает вручную
-  btnNext.addEventListener("click", () => {
-    if (gameMode !== "host") return;
-    nextWord();
-  });
-
-  btnEnd.addEventListener("click", () => endGame("Игра завершена пользователем"));
-
-  btnClose.addEventListener("click", () => dlg.close());
-  btnRestart.addEventListener("click", () => { dlg.close(); resetGame(); });
-
-  // стартовый экран — выбор режима
-  showModeScreen();
-  resetGame();
 </script>
-
 </body>
 </html>
-
-
