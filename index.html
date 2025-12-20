@@ -14,10 +14,14 @@
     button { padding: 12px 18px; border-radius: 14px; border: 1px solid #ccc; cursor:pointer; background:#fff; font-size:16px; }
     button:disabled { opacity:.55; cursor:not-allowed; }
     dialog { border:none; border-radius:16px; padding:16px; width:min(560px, 92vw); }
-    .small { font-size: 13px; color:#666; text-align:center; transition: opacity .12s ease; }
+    .small { font-size: 13px; color:#666; text-align:center; }
     .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 8px; }
     .modeWrap { display:none; }
     .modeBtn { min-width: 240px; }
+
+    /* лёгкая анимация реплики */
+    .hintFlash { animation: flash .18s ease; }
+    @keyframes flash { from { transform: scale(.99); opacity:.6; } to { transform: scale(1); opacity:1; } }
   </style>
 </head>
 <body>
@@ -27,9 +31,7 @@
     <!-- Экран выбора режима -->
     <div id="modeScreen" class="modeWrap">
       <p class="title">Выберите режим</p>
-      <div class="small">
-        Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.
-      </div>
+      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, а “Следующее” нажимает ведущий.</div>
       <div class="row" style="margin-top:16px;">
         <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
         <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
@@ -74,10 +76,7 @@
   const API_URL = "https://script.google.com/macros/s/AKfycbyjyOEvMs5VhKrmg2RY1F_QKWJjvFNhk8zHFPsBbQ5sLrbecmiIW9HY6JypXEdzOL0F/exec";
 
   const tg = window.Telegram?.WebApp;
-  if (tg) {
-    tg.ready();
-    tg.expand();
-  }
+  if (tg) { tg.ready(); tg.expand(); }
 
   // режимы: "player" | "host"
   let gameMode = null;
@@ -90,7 +89,7 @@
   let positivePhrases = [];
   let negativePhrases = [];
 
-  // колоды реплик (чтобы не повторялись в рамках игры)
+  // колоды реплик (не повторяются в игре)
   let positiveDeck = [];
   let negativeDeck = [];
 
@@ -144,20 +143,17 @@
     elNo.textContent = stats.no;
   }
 
-  // ✅ исправление ошибки: hostSay существует и ничего не ломает
-  function hostSay(text) {
-    elHint.style.opacity = "0";
-    setTimeout(() => {
-      elHint.textContent = text;
-      elHint.style.opacity = "1";
-    }, 120);
+  // ✅ Надёжная реплика (без opacity, чтобы точно работало в Telegram WebView)
+  function hostSay(text){
+    elHint.textContent = text;
+    elHint.classList.remove("hintFlash");
+    void elHint.offsetWidth; // перезапуск анимации
+    elHint.classList.add("hintFlash");
   }
 
   function startTimer(){
     startedAt = Date.now();
-    timerId = setInterval(()=> {
-      elTimer.textContent = fmt(Date.now() - startedAt);
-    }, 250);
+    timerId = setInterval(()=> { elTimer.textContent = fmt(Date.now() - startedAt); }, 250);
   }
 
   function stopTimer(){
@@ -176,11 +172,14 @@
 
     const cleanWords = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
     if(cleanWords.length === 0) throw new Error("Список слов пуст");
-
     deck = shuffle(cleanWords);
 
     positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
     negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
+
+    // колоды реплик на игру (если пусто — ок, будут fallback-реплики)
+    positiveDeck = shuffle([...positivePhrases]);
+    negativeDeck = shuffle([...negativePhrases]);
   }
 
   function applyModeUI(){
@@ -188,22 +187,18 @@
       hostSay("Одиночный режим: нажимайте Да/Нет — слово сменится автоматически.");
       btnNext.style.display = "none";
     } else if (gameMode === "host") {
-      hostSay("Режим ведущего: учитывайте Да/Нет, а «Следующее» нажимает ведущий.");
+      hostSay("Режим ведущего: Да/Нет учитываются, а «Следующее» нажимает ведущий.");
       btnNext.style.display = "";
     }
   }
 
   function takePositivePhrase(){
-    if (positiveDeck.length === 0) {
-      positiveDeck = shuffle([...positivePhrases]);
-    }
+    if (positiveDeck.length === 0) positiveDeck = shuffle([...positivePhrases]);
     return positiveDeck.length ? positiveDeck.pop() : "Отлично! Продолжаем 🙂";
   }
 
   function takeNegativePhrase(){
-    if (negativeDeck.length === 0) {
-      negativeDeck = shuffle([...negativePhrases]);
-    }
+    if (negativeDeck.length === 0) negativeDeck = shuffle([...negativePhrases]);
     return negativeDeck.length ? negativeDeck.pop() : "Понял(а)! Двигаемся дальше 😅";
   }
 
@@ -211,12 +206,6 @@
     if (deck.length === 0) {
       endGame("Слова закончились");
       return;
-    }
-
-    // в режиме ведущего разрешаем снова Да/Нет для нового слова
-    if (gameMode === "host") {
-      btnYes.disabled = false;
-      btnNo.disabled = false;
     }
 
     current = deck.pop();
@@ -227,7 +216,10 @@
     uiStats();
 
     if (gameMode === "host") {
-      // ведущий может листать дальше, но обычно после ответа
+      // на новом слове снова разрешаем ответить
+      btnYes.disabled = false;
+      btnNo.disabled = false;
+      // next можно нажимать (обычно после ответа)
       btnNext.disabled = false;
     }
   }
@@ -236,13 +228,15 @@
     deck = [];
     used = [];
     current = null;
+
     stats = { shown: 0, yes: 0, no: 0 };
     uiStats();
+
     elTimer.textContent = "00:00";
     elWord.textContent = "Нажми «Старт»";
     stopTimer();
 
-    // сбрасываем “колоды” реплик на новую игру
+    // колоды реплик обнуляем (заполнятся при loadWords)
     positiveDeck = [];
     negativeDeck = [];
 
@@ -324,10 +318,7 @@
 
   // --- Кнопки игры ---
   btnStart.addEventListener("click", async () => {
-    if (!gameMode) {
-      showModeScreen();
-      return;
-    }
+    if (!gameMode) { showModeScreen(); return; }
 
     resetGame();
     btnStart.disabled = true;
@@ -337,15 +328,9 @@
       await loadWords();
       startTimer();
 
-      // подготавливаем “колоды” реплик на игру
-      positiveDeck = shuffle([...positivePhrases]);
-      negativeDeck = shuffle([...negativePhrases]);
-
-      // Да/Нет включаем в обоих режимах
       btnYes.disabled = false;
       btnNo.disabled = false;
 
-      // Next: только для ведущего
       btnNext.disabled = (gameMode !== "host");
 
       nextWord();
@@ -354,8 +339,6 @@
     }
   });
 
-  // 👤 Одиночный: Да/Нет → реплика → авто следующее
-  // 🎤 Ведущий: Да/Нет → только считаем и показываем реплику, слово меняет ведущий кнопкой “Следующее”
   btnYes.addEventListener("click", () => {
     if (!current) return;
 
@@ -364,9 +347,16 @@
     hostSay(takePositivePhrase());
 
     if (gameMode === "player") {
-      setTimeout(() => nextWord(), 400);
+      // чтобы не нажали дважды в момент ожидания
+      btnYes.disabled = true;
+      btnNo.disabled = true;
+      setTimeout(() => {
+        btnYes.disabled = false;
+        btnNo.disabled = false;
+        nextWord();
+      }, 400);
     } else {
-      // host: блокируем повторные клики на одном слове
+      // host: один ответ на слово
       btnYes.disabled = true;
       btnNo.disabled = true;
       btnNext.disabled = false;
@@ -381,7 +371,13 @@
     hostSay(takeNegativePhrase());
 
     if (gameMode === "player") {
-      setTimeout(() => nextWord(), 400);
+      btnYes.disabled = true;
+      btnNo.disabled = true;
+      setTimeout(() => {
+        btnYes.disabled = false;
+        btnNo.disabled = false;
+        nextWord();
+      }, 400);
     } else {
       btnYes.disabled = true;
       btnNo.disabled = true;
@@ -389,7 +385,6 @@
     }
   });
 
-  // 🎤 Ведущий листает вручную
   btnNext.addEventListener("click", () => {
     if (gameMode !== "host") return;
     nextWord();
