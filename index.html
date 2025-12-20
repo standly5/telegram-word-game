@@ -92,7 +92,7 @@
 </div>
 
 <script>
-  // Вставь свою реальную /exec ссылку
+  // ✅ ВСТАВЬ СЮДА СВОЮ РЕАЛЬНУЮ /exec ссылку (где ты видишь JSON с words/positive/negative)
   const API_URL = "PASTE_YOUR_EXEC_URL_HERE";
 
   const tg = window.Telegram?.WebApp;
@@ -189,6 +189,9 @@
     btnYes.disabled = true;
     btnNo.disabled = true;
     btnNext.disabled = true;
+
+    // ✅ прячем MainButton при новом старте
+    if (tg) tg.MainButton.hide();
   }
 
   function startTimer(){
@@ -220,11 +223,12 @@
     tg.sendData(JSON.stringify(payload));
   }
 
+  // ✅ финал игры: отправка данных + MainButton "Вернуться в чат"
   function finishGame(reason){
     if (timerId) clearInterval(timerId);
     timerId = null;
 
-    // отправляем статистику в бота
+    // отправляем статистику
     sendResultToBot(reason);
 
     // блокируем UI
@@ -234,10 +238,15 @@
     btnEnd.disabled = true;
     btnStart.disabled = false;
 
-    // показываем финальную реплику, затем закрываем WebApp (вернёт в чат)
-    showReaction(reason === "words_finished" ? "Слова закончились ✅" : "Игра завершена ✅", () => {
-      // закрываем webapp и возвращаем в чат
-      if (tg) tg.close();
+    // показываем финальную реплику
+    const text = (reason === "words_finished") ? "Слова закончились ✅" : "Игра завершена ✅";
+    showReaction(text, () => {
+      // показываем кнопку возврата в чат
+      if (tg) {
+        tg.MainButton.setText("Вернуться в чат");
+        tg.MainButton.show();
+        tg.MainButton.onClick(() => tg.close());
+      }
     });
   }
 
@@ -258,7 +267,6 @@
     if(cleanWords.length === 0) throw new Error("В таблице нет слов в колонке A.");
 
     wordDeck = shuffle(cleanWords);
-
     positiveDeck = shuffle([...new Set(pos.map(x=>String(x).trim()).filter(Boolean))]);
     negativeDeck = shuffle([...new Set(neg.map(x=>String(x).trim()).filter(Boolean))]);
   }
@@ -277,8 +285,9 @@
     btnYes.disabled = false;
     btnNo.disabled = false;
 
-    btnNext.disabled = (gameMode !== "host");
-    if (gameMode === "host") btnNext.disabled = true; // ждём ответ
+    // host: ждём ответ, затем открываем Next
+    if (gameMode === "host") btnNext.disabled = true;
+    else btnNext.disabled = true;
   }
 
   // ----- Реплика
@@ -368,8 +377,12 @@
     uiStats();
 
     showReaction(takePositive(), () => {
-      if (gameMode === "player") nextWord();
-      else btnNext.disabled = false;
+      if (gameMode === "player") {
+        nextWord();
+      } else {
+        // host: разрешаем Next
+        btnNext.disabled = false;
+      }
     });
   });
 
@@ -379,8 +392,11 @@
     uiStats();
 
     showReaction(takeNegative(), () => {
-      if (gameMode === "player") nextWord();
-      else btnNext.disabled = false;
+      if (gameMode === "player") {
+        nextWord();
+      } else {
+        btnNext.disabled = false;
+      }
     });
   });
 
