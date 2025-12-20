@@ -193,7 +193,13 @@
 
     // Отправим статистику в бота (если бот умеет принимать web_app_data)
     if (tg) {
-      tg.sendData(JSON.stringify(result));
+      tg.sendData(JSON.stringify({
+  mode: gameMode,
+  durationSec,
+  shown,
+  yes,
+  no
+}));
       tg.MainButton.setText("Закрыть");
       tg.MainButton.show();
       tg.MainButton.onClick(() => tg.close());
@@ -241,4 +247,5 @@
 </script>
 
 </body>
+
 </html>
