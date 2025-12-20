@@ -18,10 +18,6 @@
     .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 8px; }
     .modeWrap { display:none; }
     .modeBtn { min-width: 240px; }
-
-    /* лёгкая анимация реплики */
-    .hintFlash { animation: flash .18s ease; }
-    @keyframes flash { from { transform: scale(.99); opacity:.6; } to { transform: scale(1); opacity:1; } }
   </style>
 </head>
 <body>
@@ -31,7 +27,7 @@
     <!-- Экран выбора режима -->
     <div id="modeScreen" class="modeWrap">
       <p class="title">Выберите режим</p>
-      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, а “Следующее” нажимает ведущий.</div>
+      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.</div>
       <div class="row" style="margin-top:16px;">
         <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
         <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
@@ -88,8 +84,7 @@
   // реплики из таблицы
   let positivePhrases = [];
   let negativePhrases = [];
-
-  // колоды реплик (не повторяются в игре)
+  // колоды реплик (не повторяются в рамках игры)
   let positiveDeck = [];
   let negativeDeck = [];
 
@@ -143,17 +138,16 @@
     elNo.textContent = stats.no;
   }
 
-  // ✅ Надёжная реплика (без opacity, чтобы точно работало в Telegram WebView)
+  // ✅ упрощённая надёжная версия (реплики гарантированно видны)
   function hostSay(text){
     elHint.textContent = text;
-    elHint.classList.remove("hintFlash");
-    void elHint.offsetWidth; // перезапуск анимации
-    elHint.classList.add("hintFlash");
   }
 
   function startTimer(){
     startedAt = Date.now();
-    timerId = setInterval(()=> { elTimer.textContent = fmt(Date.now() - startedAt); }, 250);
+    timerId = setInterval(()=> {
+      elTimer.textContent = fmt(Date.now() - startedAt);
+    }, 250);
   }
 
   function stopTimer(){
@@ -177,7 +171,7 @@
     positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
     negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
 
-    // колоды реплик на игру (если пусто — ок, будут fallback-реплики)
+    // готовим колоды реплик на игру (не повторяются, пока не закончатся)
     positiveDeck = shuffle([...positivePhrases]);
     negativeDeck = shuffle([...negativePhrases]);
   }
@@ -216,10 +210,9 @@
     uiStats();
 
     if (gameMode === "host") {
-      // на новом слове снова разрешаем ответить
+      // на новом слове снова можно отвечать
       btnYes.disabled = false;
       btnNo.disabled = false;
-      // next можно нажимать (обычно после ответа)
       btnNext.disabled = false;
     }
   }
@@ -228,15 +221,12 @@
     deck = [];
     used = [];
     current = null;
-
     stats = { shown: 0, yes: 0, no: 0 };
     uiStats();
-
     elTimer.textContent = "00:00";
     elWord.textContent = "Нажми «Старт»";
     stopTimer();
 
-    // колоды реплик обнуляем (заполнятся при loadWords)
     positiveDeck = [];
     negativeDeck = [];
 
@@ -332,30 +322,24 @@
       btnNo.disabled = false;
 
       btnNext.disabled = (gameMode !== "host");
-
       nextWord();
     } catch (e) {
       endGame("Ошибка: " + e.message);
     }
   });
 
+  // ✅ Без setTimeout: сначала меняем слово, потом показываем реплику (надёжно в Telegram WebView)
   btnYes.addEventListener("click", () => {
     if (!current) return;
 
     stats.yes += 1;
     uiStats();
-    hostSay(takePositivePhrase());
 
     if (gameMode === "player") {
-      // чтобы не нажали дважды в момент ожидания
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      setTimeout(() => {
-        btnYes.disabled = false;
-        btnNo.disabled = false;
-        nextWord();
-      }, 400);
+      nextWord();               // ← слово меняется сразу
+      hostSay(takePositivePhrase()); // ← затем реплика
     } else {
+      hostSay(takePositivePhrase());
       // host: один ответ на слово
       btnYes.disabled = true;
       btnNo.disabled = true;
@@ -368,23 +352,19 @@
 
     stats.no += 1;
     uiStats();
-    hostSay(takeNegativePhrase());
 
     if (gameMode === "player") {
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      setTimeout(() => {
-        btnYes.disabled = false;
-        btnNo.disabled = false;
-        nextWord();
-      }, 400);
+      nextWord();                // ← слово меняется сразу
+      hostSay(takeNegativePhrase()); // ← затем реплика
     } else {
+      hostSay(takeNegativePhrase());
       btnYes.disabled = true;
       btnNo.disabled = true;
       btnNext.disabled = false;
     }
   });
 
+  // 🎤 Ведущий листает вручную
   btnNext.addEventListener("click", () => {
     if (gameMode !== "host") return;
     nextWord();
