@@ -7,253 +7,460 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
-body {
-  font-family: Arial, sans-serif;
-  max-width: 720px;
-  margin: 24px auto;
-  padding: 0 14px;
-  background:#f6f7fb;
-}
-.card {
-  padding: 18px;
-  border-radius: 16px;
-  background:#fff;
-  box-shadow:0 10px 30px rgba(0,0,0,.08);
-}
-.meta {
-  display:flex;
-  gap:14px;
-  justify-content:center;
-  user-select:none;
-}
-.word {
-  font-size: 44px;
-  font-weight: 800;
-  margin: 22px 0 10px;
-  text-align:center;
-  min-height: 56px;
-}
-.row {
-  display:flex;
-  gap:10px;
-  justify-content:center;
-  margin-top:14px;
-}
-button {
-  padding: 12px 20px;
-  border-radius: 14px;
-  border: 1px solid #ccc;
-  background:#fff;
-  font-size:16px;
-  cursor:pointer;
-}
-button:disabled {
-  opacity:.55;
-  cursor:not-allowed;
-}
-.reaction {
-  margin-top: 10px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #eef1ff;
-  font-size: 22px;
-  font-weight: 700;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity .25s ease, transform .25s ease;
-}
-.reaction.show { opacity: 1; transform: translateY(0); }
-.reaction.hide { opacity: 0; transform: translateY(-6px); }
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999;
-}
-.modal {
-  background:#fff;
-  padding: 20px;
-  border-radius: 18px;
-}
-.modeBtn { min-width: 220px; }
+  :root{
+    --bg:#f6f7fb;
+    --card:#ffffff;
+    --shadow: 0 10px 30px rgba(0,0,0,.08);
+    --border:#d7d9e0;
+    --text:#111;
+    --muted:#555;
+    --chip:#f1f3ff;
+    --react:#eef1ff;
+  }
+
+  body{
+    font-family: Arial, sans-serif;
+    background: var(--bg);
+    margin:0;
+
+    /* safe area */
+    padding:
+      env(safe-area-inset-top)
+      env(safe-area-inset-right)
+      env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+
+  .card{
+    max-width: 720px;
+    margin: 16px auto;
+    padding: 20px 18px 26px; /* снизу больше */
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+
+  .meta{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    color: var(--muted);
+    justify-content:center;
+    user-select:none;
+  }
+
+  .word{
+    font-size: 44px;
+    font-weight: 800;
+    margin: 22px 0 10px;
+    text-align:center;
+    min-height: 56px;
+    word-break: break-word;
+    color: var(--text);
+  }
+
+  .reaction{
+    margin-top: 10px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: var(--react);
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .25s ease, transform .25s ease;
+    min-height: 30px;
+    color: var(--text);
+  }
+  .reaction.show{ opacity: 1; transform: translateY(0); }
+  .reaction.hide{ opacity: 0; transform: translateY(-6px); }
+
+  .row{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin-top:16px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Sticky controls для удобства */
+  .controls{
+    position: sticky;
+    bottom: 0;
+    background: var(--card);
+    padding: 14px 0 env(safe-area-inset-bottom);
+    border-top: 1px solid rgba(0,0,0,.06);
+  }
+
+  .small{
+    font-size: 13px;
+    color:#666;
+    text-align:center;
+    margin-top: 10px;
+    user-select:none;
+  }
+
+  /* ===== КНОПКИ: анимация и "палец-френдли" ===== */
+  button{
+    padding: 14px 22px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background:#fff;
+    font-size:17px;
+    cursor:pointer;
+    min-width: 120px;
+    color: var(--text);
+
+    /* анимации */
+    transition: transform .12s ease, box-shadow .18s ease, border-color .18s ease, opacity .18s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,.06);
+    will-change: transform;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:hover{
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(0,0,0,.10);
+    border-color: rgba(0,0,0,.18);
+  }
+
+  button:active{
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  }
+
+  button:disabled{
+    opacity:.55;
+    cursor:not-allowed;
+    transform: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,.04);
+  }
+
+  /* "Пульс" при клике (добавляется классом .btn-pop) */
+  @keyframes pop {
+    0%   { transform: translateY(0) scale(1); }
+    40%  { transform: translateY(1px) scale(0.97); }
+    100% { transform: translateY(0) scale(1.02); }
+  }
+  .btn-pop{
+    animation: pop .18s ease-out;
+  }
+
+  /* Оверлей выбора режима */
+  .overlay{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 999;
+  }
+  .modal{
+    width: min(560px, 96vw);
+    background:#fff;
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.2);
+  }
+  .title{
+    font-size:20px;
+    font-weight:800;
+    text-align:center;
+    margin: 0 0 10px;
+  }
+  .modeBtn{ min-width: 220px; }
 </style>
 </head>
 
 <body>
-<div class="card">
+  <div class="card">
+    <div class="meta">
+      <div>⏱ <b id="timer">00:00</b></div>
+      <div>📌 <b id="shown">0</b></div>
+      <div>✅ <b id="yes">0</b></div>
+      <div>❌ <b id="no">0</b></div>
+    </div>
 
-<div class="meta">
-  <div>⏱ <b id="timer">00:00</b></div>
-  <div>📌 <b id="shown">0</b></div>
-  <div>✅ <b id="yes">0</b></div>
-  <div>❌ <b id="no">0</b></div>
-</div>
+    <div id="word" class="word">Нажми «Старт»</div>
+    <div id="reaction" class="reaction"></div>
 
-<div id="word" class="word">Нажми «Старт»</div>
-<div id="reaction" class="reaction"></div>
-
-<div class="row">
-  <button id="btnStart">▶ Старт</button>
-  <button id="btnYes" disabled>Да</button>
-  <button id="btnNo" disabled>Нет</button>
-  <button id="btnNext" disabled>Следующее</button>
-  <button id="btnEnd" disabled>⛔ Завершить</button>
-</div>
-</div>
-
-<!-- выбор режима -->
-<div id="modeOverlay" class="overlay">
-  <div class="modal">
-    <div class="row">
-      <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
-      <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
+    <div class="controls">
+      <div class="row">
+        <button id="btnStart">▶ Старт</button>
+        <button id="btnYes" disabled>Да</button>
+        <button id="btnNo" disabled>Нет</button>
+        <button id="btnNext" disabled>Следующее</button>
+        <button id="btnEnd" disabled>⛔ Завершить</button>
+      </div>
+      <div class="small">Слова (A) и реплики (B/C) берутся из Google Таблицы. Повторов в одной игре нет.</div>
     </div>
   </div>
-</div>
+
+  <!-- Выбор режима -->
+  <div id="modeOverlay" class="overlay">
+    <div class="modal">
+      <div class="title">Выберите режим</div>
+      <div class="row">
+        <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
+        <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
+      </div>
+      <div class="small">Одиночный: Да/Нет → реплика → новое слово. Ведущий: Да/Нет → реплика → «Следующее» нажимает ведущий.</div>
+    </div>
+  </div>
 
 <script>
-/* === API === */
-const API_URL = "https://script.google.com/macros/s/AKfycbz920Ar7cp_gzv5PWjrtvqHRH-gkDe3OafWfOVlF_xw34zEMolASablhWgSCYp1bF6N/exec";
+  // ✅ Твоя ссылка
+  const API_URL = "https://script.google.com/macros/s/AKfycbz920Ar7cp_gzv5PWjrtvqHRH-gkDe3OafWfOVlF_xw34zEMolASablhWgSCYp1bF6N/exec";
 
-/* === Telegram === */
-const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
 
-/* === State === */
-let gameMode = null;
-let wordDeck = [];
-let positiveDeck = [];
-let negativeDeck = [];
-let current = null;
-let stats = { shown:0, yes:0, no:0 };
-let startedAt = null;
-let timerId = null;
+  let gameMode = null;
 
-/* === Elements === */
-const elWord = document.getElementById("word");
-const elReaction = document.getElementById("reaction");
-const elShown = document.getElementById("shown");
-const elYes = document.getElementById("yes");
-const elNo = document.getElementById("no");
-const elTimer = document.getElementById("timer");
+  let wordDeck = [];
+  let positiveDeck = [];
+  let negativeDeck = [];
+  let current = null;
 
-const btnStart = document.getElementById("btnStart");
-const btnYes = document.getElementById("btnYes");
-const btnNo = document.getElementById("btnNo");
-const btnNext = document.getElementById("btnNext");
-const btnEnd = document.getElementById("btnEnd");
+  let stats = { shown:0, yes:0, no:0 };
+  let startedAt = null;
+  let timerId = null;
 
-const overlay = document.getElementById("modeOverlay");
-const btnModePlayer = document.getElementById("btnModePlayer");
-const btnModeHost = document.getElementById("btnModeHost");
+  const elWord = document.getElementById("word");
+  const elReaction = document.getElementById("reaction");
+  const elShown = document.getElementById("shown");
+  const elYes = document.getElementById("yes");
+  const elNo = document.getElementById("no");
+  const elTimer = document.getElementById("timer");
 
-/* === Utils === */
-function shuffle(a){ return a.sort(()=>Math.random()-0.5); }
-function uiStats(){
-  elShown.textContent = stats.shown;
-  elYes.textContent = stats.yes;
-  elNo.textContent = stats.no;
-}
-function startTimer(){
-  startedAt = Date.now();
-  timerId = setInterval(()=>{
-    const s = Math.floor((Date.now()-startedAt)/1000);
-    elTimer.textContent =
-      String(Math.floor(s/60)).padStart(2,"0")+":"+
-      String(s%60).padStart(2,"0");
-  },250);
-}
-function showReaction(text, cb){
-  elReaction.textContent = text;
-  elReaction.classList.add("show");
-  setTimeout(()=>{
-    elReaction.classList.remove("show");
-    if(cb) cb();
-  },1100);
-}
+  const btnStart = document.getElementById("btnStart");
+  const btnYes = document.getElementById("btnYes");
+  const btnNo = document.getElementById("btnNo");
+  const btnNext = document.getElementById("btnNext");
+  const btnEnd = document.getElementById("btnEnd");
 
-/* === Load === */
-async function loadData(){
-  const r = await fetch(API_URL,{cache:"no-store"});
-  const d = await r.json();
-  wordDeck = shuffle(d.words || []);
-  positiveDeck = shuffle(d.positive || []);
-  negativeDeck = shuffle(d.negative || []);
-}
+  const overlay = document.getElementById("modeOverlay");
+  const btnModePlayer = document.getElementById("btnModePlayer");
+  const btnModeHost = document.getElementById("btnModeHost");
 
-/* === Game === */
-function nextWord(){
-  if(wordDeck.length === 0){
-    finishGame("words_finished");
-    return;
-  }
-  current = wordDeck.pop();
-  stats.shown++;
-  uiStats();
-  elWord.textContent = current;
-  btnYes.disabled = false;
-  btnNo.disabled = false;
-  btnNext.disabled = gameMode !== "host";
-}
-
-function finishGame(reason){
-  clearInterval(timerId);
-  timerId = null;
-
-  if (tg) {
-    tg.sendData(JSON.stringify({
-      type:"game_result",
-      mode:gameMode,
-      reason,
-      durationSec: Math.floor((Date.now()-startedAt)/1000),
-      shown: stats.shown,
-      yes: stats.yes,
-      no: stats.no
-    }));
-    tg.MainButton.setText("Вернуться в чат");
-    tg.MainButton.show();
-    tg.MainButton.onClick(()=>tg.close());
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
   }
 
-  showReaction(
-    reason==="words_finished" ? "Слова закончились ✅" : "Игра завершена ✅"
-  );
-}
+  function uiStats(){
+    elShown.textContent = stats.shown;
+    elYes.textContent = stats.yes;
+    elNo.textContent = stats.no;
+  }
 
-/* === Buttons === */
-btnStart.onclick = async ()=>{
-  if(!gameMode){ overlay.style.display="flex"; return; }
-  btnStart.disabled=true;
-  btnEnd.disabled=false;
-  await loadData();
-  startTimer();
-  nextWord();
-};
+  function startTimer(){
+    startedAt = Date.now();
+    timerId = setInterval(()=>{
+      const s = Math.floor((Date.now()-startedAt)/1000);
+      elTimer.textContent =
+        String(Math.floor(s/60)).padStart(2,"0")+":"+
+        String(s%60).padStart(2,"0");
+    },250);
+  }
 
-btnYes.onclick = ()=>{
-  stats.yes++; uiStats();
-  showReaction(positiveDeck.pop()||"Отлично!", ()=>{
-    gameMode==="player" ? nextWord() : btnNext.disabled=false;
+  // ====== АНИМАЦИЯ КНОПКИ ПРИ КЛИКЕ ======
+  function pop(btn){
+    if (!btn) return;
+    btn.classList.remove("btn-pop");
+    // форс-рефлоу, чтобы анимация срабатывала каждый раз
+    void btn.offsetWidth;
+    btn.classList.add("btn-pop");
+  }
+
+  // навесим pop на все кнопки
+  document.querySelectorAll("button").forEach(b=>{
+    b.addEventListener("click", ()=> pop(b));
   });
-};
 
-btnNo.onclick = ()=>{
-  stats.no++; uiStats();
-  showReaction(negativeDeck.pop()||"Понял!", ()=>{
-    gameMode==="player" ? nextWord() : btnNext.disabled=false;
-  });
-};
+  // ====== Реплика (плавно, читаемо) ======
+  let reactionTimer = null;
 
-btnNext.onclick = ()=> nextWord();
-btnEnd.onclick = ()=> finishGame("user_end");
+  function showReaction(text, cb){
+    clearTimeout(reactionTimer);
 
-/* === Mode === */
-btnModePlayer.onclick = ()=>{ gameMode="player"; overlay.style.display="none"; };
-btnModeHost.onclick = ()=>{ gameMode="host"; overlay.style.display="none"; };
+    elReaction.textContent = text;
+    elReaction.classList.remove("hide");
+    void elReaction.offsetWidth;
+    elReaction.classList.add("show");
+
+    const SHOW_MS = 1100;
+    reactionTimer = setTimeout(()=>{
+      elReaction.classList.remove("show");
+      elReaction.classList.add("hide");
+      setTimeout(()=>{
+        elReaction.textContent = "";
+        elReaction.classList.remove("hide");
+        if(cb) cb();
+      }, 260);
+    }, SHOW_MS);
+  }
+
+  async function loadData(){
+    const r = await fetch(API_URL,{cache:"no-store"});
+    if(!r.ok) throw new Error("Не удалось загрузить данные");
+    const d = await r.json();
+
+    const words = Array.isArray(d.words) ? d.words : [];
+    const pos = Array.isArray(d.positive) ? d.positive : [];
+    const neg = Array.isArray(d.negative) ? d.negative : [];
+
+    // уникальные, чистые
+    const uniq = (arr)=> [...new Set(arr.map(x=>String(x).trim()).filter(Boolean))];
+
+    wordDeck = shuffle(uniq(words));
+    positiveDeck = shuffle(uniq(pos));
+    negativeDeck = shuffle(uniq(neg));
+
+    if (wordDeck.length === 0) throw new Error("В таблице нет слов");
+  }
+
+  function nextWord(){
+    if(wordDeck.length === 0){
+      finishGame("words_finished");
+      return;
+    }
+    current = wordDeck.pop();
+    stats.shown++;
+    uiStats();
+    elWord.textContent = current;
+
+    btnYes.disabled = false;
+    btnNo.disabled = false;
+
+    if (gameMode === "host") {
+      btnNext.disabled = true;  // ждём ответ, потом откроем Next
+    } else {
+      btnNext.disabled = true;  // в одиночном Next не нужен
+    }
+  }
+
+  function finishGame(reason){
+    if (timerId) clearInterval(timerId);
+    timerId = null;
+
+    // отправляем статистику в бота
+    if (tg) {
+      const durationSec = startedAt ? Math.floor((Date.now()-startedAt)/1000) : 0;
+      tg.sendData(JSON.stringify({
+        type:"game_result",
+        mode: gameMode || "player",
+        reason,
+        durationSec,
+        shown: stats.shown,
+        yes: stats.yes,
+        no: stats.no
+      }));
+
+      tg.MainButton.setText("Вернуться в чат");
+      tg.MainButton.show();
+      tg.MainButton.onClick(()=> tg.close());
+    }
+
+    // блокируем управление
+    btnYes.disabled = true;
+    btnNo.disabled = true;
+    btnNext.disabled = true;
+    btnEnd.disabled = true;
+    btnStart.disabled = false;
+
+    const text = (reason==="words_finished") ? "Слова закончились ✅" : "Игра завершена ✅";
+    showReaction(text);
+  }
+
+  // ====== События ======
+  btnStart.onclick = async ()=>{
+    if(!gameMode){
+      overlay.style.display="flex";
+      return;
+    }
+
+    // сброс
+    stats = { shown:0, yes:0, no:0 };
+    uiStats();
+    elWord.textContent = "Загружаю…";
+    if (tg) tg.MainButton.hide();
+
+    btnStart.disabled=true;
+    btnEnd.disabled=false;
+    btnYes.disabled=true;
+    btnNo.disabled=true;
+    btnNext.disabled=true;
+
+    try{
+      await loadData();
+      startTimer();
+
+      // режимы
+      if (gameMode === "player") {
+        btnNext.style.display = "none";
+      } else {
+        btnNext.style.display = "";
+      }
+
+      nextWord();
+    } catch(e){
+      btnStart.disabled=false;
+      btnEnd.disabled=true;
+      elWord.textContent = "Ошибка загрузки";
+      showReaction("Ошибка: " + (e.message || e));
+    }
+  };
+
+  btnYes.onclick = ()=>{
+    if (!current) return;
+    stats.yes++; uiStats();
+
+    const phrase = positiveDeck.pop() || "Отлично! 🙂";
+    showReaction(phrase, ()=>{
+      if (gameMode === "player") nextWord();
+      else btnNext.disabled = false;
+    });
+  };
+
+  btnNo.onclick = ()=>{
+    if (!current) return;
+    stats.no++; uiStats();
+
+    const phrase = negativeDeck.pop() || "Понял(а)! 😅";
+    showReaction(phrase, ()=>{
+      if (gameMode === "player") nextWord();
+      else btnNext.disabled = false;
+    });
+  };
+
+  btnNext.onclick = ()=>{
+    if (gameMode !== "host") return;
+    btnNext.disabled = true;
+    nextWord();
+  };
+
+  btnEnd.onclick = ()=> finishGame("user_end");
+
+  // режим
+  btnModePlayer.onclick = ()=>{
+    gameMode = "player";
+    overlay.style.display="none";
+  };
+  btnModeHost.onclick = ()=>{
+    gameMode = "host";
+    overlay.style.display="none";
+  };
+
+  // init
+  if (tg) tg.MainButton.hide();
 </script>
 </body>
 </html>
