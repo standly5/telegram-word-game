@@ -1,422 +1,259 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Word Game</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 14px; background:#f6f7fb; }
-    .card { padding: 18px; border-radius: 16px; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.08); }
-    .meta { display:flex; gap:14px; flex-wrap:wrap; color:#444; justify-content:center; user-select:none; }
-    .word { font-size: 44px; font-weight: 800; margin: 22px 0 10px; text-align:center; min-height: 56px; word-break: break-word; }
-    .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
-    button { padding: 12px 20px; border-radius: 14px; border: 1px solid #ccc; background:#fff; font-size:16px; cursor:pointer; }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-    .small { font-size: 13px; color:#666; text-align:center; margin-top: 8px; user-select:none; }
-    .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 10px; }
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Word Game</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-    .overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,.35);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
-    }
-    .modal {
-      width: min(560px, 96vw); background:#fff; border-radius: 18px; padding: 16px;
-      box-shadow: 0 20px 50px rgba(0,0,0,.2);
-    }
-    .modeBtn { min-width: 220px; }
-
-    .reaction {
-      margin-top: 10px; padding: 14px 18px; border-radius: 14px;
-      background: #eef1ff; font-size: 22px; font-weight: 700; text-align: center;
-      opacity: 0; transform: translateY(6px);
-      transition: opacity .25s ease, transform .25s ease;
-      min-height: 30px;
-    }
-    .reaction.show { opacity: 1; transform: translateY(0); }
-    .reaction.hide { opacity: 0; transform: translateY(-6px); }
-
-    .errorBox {
-      margin-top: 10px; padding: 12px 14px; border-radius: 12px;
-      background: #ffecec; color: #b00020; font-weight: 700; text-align: center;
-      display:none; white-space: pre-line;
-    }
-
-    .modeBadge{
-      display:inline-block; padding:6px 10px; border-radius:999px;
-      background:#f1f3ff; font-weight:700; color:#333; margin: 10px auto 0;
-    }
-    .badgeWrap{ text-align:center; }
-  </style>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 0 14px;
+  background:#f6f7fb;
+}
+.card {
+  padding: 18px;
+  border-radius: 16px;
+  background:#fff;
+  box-shadow:0 10px 30px rgba(0,0,0,.08);
+}
+.meta {
+  display:flex;
+  gap:14px;
+  justify-content:center;
+  user-select:none;
+}
+.word {
+  font-size: 44px;
+  font-weight: 800;
+  margin: 22px 0 10px;
+  text-align:center;
+  min-height: 56px;
+}
+.row {
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  margin-top:14px;
+}
+button {
+  padding: 12px 20px;
+  border-radius: 14px;
+  border: 1px solid #ccc;
+  background:#fff;
+  font-size:16px;
+  cursor:pointer;
+}
+button:disabled {
+  opacity:.55;
+  cursor:not-allowed;
+}
+.reaction {
+  margin-top: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #eef1ff;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .25s ease, transform .25s ease;
+}
+.reaction.show { opacity: 1; transform: translateY(0); }
+.reaction.hide { opacity: 0; transform: translateY(-6px); }
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+.modal {
+  background:#fff;
+  padding: 20px;
+  border-radius: 18px;
+}
+.modeBtn { min-width: 220px; }
+</style>
 </head>
 
 <body>
 <div class="card">
 
-  <div class="meta">
-    <div>⏱ <b id="timer">00:00</b></div>
-    <div>📌 <b id="shown">0</b></div>
-    <div>✅ <b id="yes">0</b></div>
-    <div>❌ <b id="no">0</b></div>
-  </div>
-
-  <div class="badgeWrap">
-    <span id="modeBadge" class="modeBadge">Режим: не выбран</span>
-  </div>
-
-  <div id="word" class="word">Нажми «Старт»</div>
-
-  <div id="errorBox" class="errorBox"></div>
-  <div id="reaction" class="reaction"></div>
-
-  <div class="row">
-    <button id="btnStart">▶ Старт</button>
-    <button id="btnYes" disabled>Да</button>
-    <button id="btnNo" disabled>Нет</button>
-    <button id="btnNext" disabled>Следующее</button>
-    <button id="btnEnd" disabled>⛔ Завершить</button>
-  </div>
-
-  <div class="small">Слова (A) и реплики (B/C) берутся из Google Таблицы. Повторов в одной игре нет.</div>
+<div class="meta">
+  <div>⏱ <b id="timer">00:00</b></div>
+  <div>📌 <b id="shown">0</b></div>
+  <div>✅ <b id="yes">0</b></div>
+  <div>❌ <b id="no">0</b></div>
 </div>
 
+<div id="word" class="word">Нажми «Старт»</div>
+<div id="reaction" class="reaction"></div>
+
+<div class="row">
+  <button id="btnStart">▶ Старт</button>
+  <button id="btnYes" disabled>Да</button>
+  <button id="btnNo" disabled>Нет</button>
+  <button id="btnNext" disabled>Следующее</button>
+  <button id="btnEnd" disabled>⛔ Завершить</button>
+</div>
+</div>
+
+<!-- выбор режима -->
 <div id="modeOverlay" class="overlay">
   <div class="modal">
-    <p class="title">Выберите режим</p>
     <div class="row">
       <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
       <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
     </div>
-    <div class="small">Одиночный: Да/Нет → реплика → новое слово. Ведущий: Да/Нет → реплика → «Следующее» нажимает ведущий.</div>
   </div>
 </div>
 
 <script>
-  // ✅ ВСТАВЬ СЮДА СВОЮ РЕАЛЬНУЮ /exec ссылку (где ты видишь JSON с words/positive/negative)
-  const API_URL = "https://script.google.com/macros/s/AKfycby3-rJisqGZmoKrfWWKVshmYvgX_2i5aILy0gRm4E6VYTkLa0iI7HFpqL9GXMMjcj2Z/exec";
+/* === API === */
+const API_URL = "https://script.google.com/macros/s/AKfycbz920Ar7cp_gzv5PWjrtvqHRH-gkDe3OafWfOVlF_xw34zEMolASablhWgSCYp1bF6N/exec";
 
-  const tg = window.Telegram?.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
+/* === Telegram === */
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
 
-  let gameMode = null;
+/* === State === */
+let gameMode = null;
+let wordDeck = [];
+let positiveDeck = [];
+let negativeDeck = [];
+let current = null;
+let stats = { shown:0, yes:0, no:0 };
+let startedAt = null;
+let timerId = null;
 
-  let wordDeck = [];
-  let positiveDeck = [];
-  let negativeDeck = [];
-  let current = null;
+/* === Elements === */
+const elWord = document.getElementById("word");
+const elReaction = document.getElementById("reaction");
+const elShown = document.getElementById("shown");
+const elYes = document.getElementById("yes");
+const elNo = document.getElementById("no");
+const elTimer = document.getElementById("timer");
 
-  let stats = { shown:0, yes:0, no:0 };
-  let startedAt = null;
-  let timerId = null;
+const btnStart = document.getElementById("btnStart");
+const btnYes = document.getElementById("btnYes");
+const btnNo = document.getElementById("btnNo");
+const btnNext = document.getElementById("btnNext");
+const btnEnd = document.getElementById("btnEnd");
 
-  const elWord = document.getElementById("word");
-  const elReaction = document.getElementById("reaction");
-  const elError = document.getElementById("errorBox");
-  const elTimer = document.getElementById("timer");
-  const elShown = document.getElementById("shown");
-  const elYes = document.getElementById("yes");
-  const elNo = document.getElementById("no");
-  const elModeBadge = document.getElementById("modeBadge");
+const overlay = document.getElementById("modeOverlay");
+const btnModePlayer = document.getElementById("btnModePlayer");
+const btnModeHost = document.getElementById("btnModeHost");
 
-  const btnStart = document.getElementById("btnStart");
-  const btnYes = document.getElementById("btnYes");
-  const btnNo = document.getElementById("btnNo");
-  const btnNext = document.getElementById("btnNext");
-  const btnEnd = document.getElementById("btnEnd");
+/* === Utils === */
+function shuffle(a){ return a.sort(()=>Math.random()-0.5); }
+function uiStats(){
+  elShown.textContent = stats.shown;
+  elYes.textContent = stats.yes;
+  elNo.textContent = stats.no;
+}
+function startTimer(){
+  startedAt = Date.now();
+  timerId = setInterval(()=>{
+    const s = Math.floor((Date.now()-startedAt)/1000);
+    elTimer.textContent =
+      String(Math.floor(s/60)).padStart(2,"0")+":"+
+      String(s%60).padStart(2,"0");
+  },250);
+}
+function showReaction(text, cb){
+  elReaction.textContent = text;
+  elReaction.classList.add("show");
+  setTimeout(()=>{
+    elReaction.classList.remove("show");
+    if(cb) cb();
+  },1100);
+}
 
-  const modeOverlay = document.getElementById("modeOverlay");
-  const btnModePlayer = document.getElementById("btnModePlayer");
-  const btnModeHost = document.getElementById("btnModeHost");
+/* === Load === */
+async function loadData(){
+  const r = await fetch(API_URL,{cache:"no-store"});
+  const d = await r.json();
+  wordDeck = shuffle(d.words || []);
+  positiveDeck = shuffle(d.positive || []);
+  negativeDeck = shuffle(d.negative || []);
+}
 
-  function shuffle(a){
-    for(let i=a.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [a[i],a[j]]=[a[j],a[i]];
-    }
-    return a;
+/* === Game === */
+function nextWord(){
+  if(wordDeck.length === 0){
+    finishGame("words_finished");
+    return;
   }
+  current = wordDeck.pop();
+  stats.shown++;
+  uiStats();
+  elWord.textContent = current;
+  btnYes.disabled = false;
+  btnNo.disabled = false;
+  btnNext.disabled = gameMode !== "host";
+}
 
-  function uiStats(){
-    elShown.textContent = stats.shown;
-    elYes.textContent = stats.yes;
-    elNo.textContent = stats.no;
-  }
+function finishGame(reason){
+  clearInterval(timerId);
+  timerId = null;
 
-  function showError(text){
-    elError.textContent = text;
-    elError.style.display = "block";
-  }
-  function clearError(){
-    elError.textContent = "";
-    elError.style.display = "none";
-  }
-
-  function openMode(){ modeOverlay.style.display = "flex"; }
-  function closeMode(){ modeOverlay.style.display = "none"; }
-
-  function setMode(mode){
-    gameMode = mode;
-    const title = mode === "host" ? "🎤 Ведущий" : "👤 Одиночный";
-    elModeBadge.textContent = "Режим: " + title;
-    closeMode();
-    resetRoundState();
-  }
-
-  btnModePlayer.addEventListener("click", () => setMode("player"));
-  btnModeHost.addEventListener("click", () => setMode("host"));
-
-  function resetRoundState(){
-    wordDeck = [];
-    positiveDeck = [];
-    negativeDeck = [];
-    current = null;
-
-    stats = { shown:0, yes:0, no:0 };
-    uiStats();
-
-    hideReaction(true);
-    clearError();
-
-    elWord.textContent = "Нажми «Старт»";
-    elTimer.textContent = "00:00";
-
-    if (timerId) clearInterval(timerId);
-    timerId = null;
-    startedAt = null;
-
-    btnStart.disabled = false;
-    btnEnd.disabled = true;
-    btnYes.disabled = true;
-    btnNo.disabled = true;
-    btnNext.disabled = true;
-
-    // ✅ прячем MainButton при новом старте
-    if (tg) tg.MainButton.hide();
-  }
-
-  function startTimer(){
-    startedAt = Date.now();
-    timerId = setInterval(()=>{
-      const s = Math.floor((Date.now()-startedAt)/1000);
-      const mm = String(Math.floor(s/60)).padStart(2,"0");
-      const ss = String(s%60).padStart(2,"0");
-      elTimer.textContent = `${mm}:${ss}`;
-    }, 250);
-  }
-
-  function getDurationSec(){
-    if (!startedAt) return 0;
-    return Math.floor((Date.now() - startedAt) / 1000);
-  }
-
-  function sendResultToBot(reason){
-    if (!tg) return;
-    const payload = {
-      type: "game_result",
-      mode: gameMode || "player",
-      reason: reason || "finished",
-      durationSec: getDurationSec(),
+  if (tg) {
+    tg.sendData(JSON.stringify({
+      type:"game_result",
+      mode:gameMode,
+      reason,
+      durationSec: Math.floor((Date.now()-startedAt)/1000),
       shown: stats.shown,
       yes: stats.yes,
       no: stats.no
-    };
-    tg.sendData(JSON.stringify(payload));
+    }));
+    tg.MainButton.setText("Вернуться в чат");
+    tg.MainButton.show();
+    tg.MainButton.onClick(()=>tg.close());
   }
 
-  // ✅ финал игры: отправка данных + MainButton "Вернуться в чат"
-  function finishGame(reason){
-    if (timerId) clearInterval(timerId);
-    timerId = null;
+  showReaction(
+    reason==="words_finished" ? "Слова закончились ✅" : "Игра завершена ✅"
+  );
+}
 
-    // отправляем статистику
-    sendResultToBot(reason);
+/* === Buttons === */
+btnStart.onclick = async ()=>{
+  if(!gameMode){ overlay.style.display="flex"; return; }
+  btnStart.disabled=true;
+  btnEnd.disabled=false;
+  await loadData();
+  startTimer();
+  nextWord();
+};
 
-    // блокируем UI
-    btnYes.disabled = true;
-    btnNo.disabled = true;
-    btnNext.disabled = true;
-    btnEnd.disabled = true;
-    btnStart.disabled = false;
-
-    // показываем финальную реплику
-    const text = (reason === "words_finished") ? "Слова закончились ✅" : "Игра завершена ✅";
-    showReaction(text, () => {
-      // показываем кнопку возврата в чат
-      if (tg) {
-        tg.MainButton.setText("Вернуться в чат");
-        tg.MainButton.show();
-        tg.MainButton.onClick(() => tg.close());
-      }
-    });
-  }
-
-  async function loadData(){
-    if (!API_URL || API_URL.includes("https://script.google.com/macros/s/AKfycby3-rJisqGZmoKrfWWKVshmYvgX_2i5aILy0gRm4E6VYTkLa0iI7HFpqL9GXMMjcj2Z/exec")) {
-      throw new Error("Не вставлена ссылка API_URL.\nОткрой index.html и замени API_URL на твою /exec ссылку.");
-    }
-
-    const r = await fetch(API_URL, { cache:"no-store" });
-    if(!r.ok) throw new Error("API недоступен. Проверь /exec ссылку.");
-    const d = await r.json();
-
-    const words = Array.isArray(d.words) ? d.words : [];
-    const pos = Array.isArray(d.positive) ? d.positive : [];
-    const neg = Array.isArray(d.negative) ? d.negative : [];
-
-    const cleanWords = [...new Set(words.map(x=>String(x).trim()).filter(Boolean))];
-    if(cleanWords.length === 0) throw new Error("В таблице нет слов в колонке A.");
-
-    wordDeck = shuffle(cleanWords);
-    positiveDeck = shuffle([...new Set(pos.map(x=>String(x).trim()).filter(Boolean))]);
-    negativeDeck = shuffle([...new Set(neg.map(x=>String(x).trim()).filter(Boolean))]);
-  }
-
-  function nextWord(){
-    if(wordDeck.length === 0){
-      finishGame("words_finished");
-      return;
-    }
-
-    current = wordDeck.pop();
-    stats.shown += 1;
-    uiStats();
-    elWord.textContent = current;
-
-    btnYes.disabled = false;
-    btnNo.disabled = false;
-
-    // host: ждём ответ, затем открываем Next
-    if (gameMode === "host") btnNext.disabled = true;
-    else btnNext.disabled = true;
-  }
-
-  // ----- Реплика
-  let reactionTimer = null;
-
-  function hideReaction(immediate=false){
-    clearTimeout(reactionTimer);
-    reactionTimer = null;
-
-    if (immediate){
-      elReaction.textContent = "";
-      elReaction.classList.remove("show","hide");
-      return;
-    }
-
-    elReaction.classList.remove("show");
-    elReaction.classList.add("hide");
-    setTimeout(()=>{
-      elReaction.textContent = "";
-      elReaction.classList.remove("hide");
-    }, 260);
-  }
-
-  function showReaction(text, onDone){
-    clearTimeout(reactionTimer);
-
-    elReaction.textContent = text;
-    elReaction.classList.remove("hide");
-    void elReaction.offsetWidth;
-    elReaction.classList.add("show");
-
-    btnYes.disabled = true;
-    btnNo.disabled = true;
-
-    const SHOW_MS = 1100;
-    reactionTimer = setTimeout(()=>{
-      elReaction.classList.remove("show");
-      elReaction.classList.add("hide");
-
-      setTimeout(()=>{
-        elReaction.textContent = "";
-        elReaction.classList.remove("hide");
-        if (typeof onDone === "function") onDone();
-      }, 260);
-
-    }, SHOW_MS);
-  }
-
-  function takePositive(){
-    return positiveDeck.length ? positiveDeck.pop() : "Отлично! 🙂";
-  }
-  function takeNegative(){
-    return negativeDeck.length ? negativeDeck.pop() : "Понял(а)! 😅";
-  }
-
-  // ----- Кнопки
-  btnStart.addEventListener("click", async () => {
-    clearError();
-
-    if (!gameMode) {
-      openMode();
-      return;
-    }
-
-    resetRoundState();
-
-    btnStart.disabled = true;
-    btnEnd.disabled = false;
-
-    try {
-      await loadData();
-      startTimer();
-      nextWord();
-    } catch (e) {
-      showError(String(e.message || e));
-      btnStart.disabled = false;
-      btnEnd.disabled = true;
-      btnYes.disabled = true;
-      btnNo.disabled = true;
-      btnNext.disabled = true;
-    }
+btnYes.onclick = ()=>{
+  stats.yes++; uiStats();
+  showReaction(positiveDeck.pop()||"Отлично!", ()=>{
+    gameMode==="player" ? nextWord() : btnNext.disabled=false;
   });
+};
 
-  btnYes.addEventListener("click", () => {
-    if (!current) return;
-    stats.yes += 1;
-    uiStats();
-
-    showReaction(takePositive(), () => {
-      if (gameMode === "player") {
-        nextWord();
-      } else {
-        // host: разрешаем Next
-        btnNext.disabled = false;
-      }
-    });
+btnNo.onclick = ()=>{
+  stats.no++; uiStats();
+  showReaction(negativeDeck.pop()||"Понял!", ()=>{
+    gameMode==="player" ? nextWord() : btnNext.disabled=false;
   });
+};
 
-  btnNo.addEventListener("click", () => {
-    if (!current) return;
-    stats.no += 1;
-    uiStats();
+btnNext.onclick = ()=> nextWord();
+btnEnd.onclick = ()=> finishGame("user_end");
 
-    showReaction(takeNegative(), () => {
-      if (gameMode === "player") {
-        nextWord();
-      } else {
-        btnNext.disabled = false;
-      }
-    });
-  });
-
-  btnNext.addEventListener("click", () => {
-    if (gameMode !== "host") return;
-    hideReaction(true);
-    btnNext.disabled = true;
-    nextWord();
-  });
-
-  btnEnd.addEventListener("click", () => {
-    finishGame("user_end");
-  });
-
-  // init
-  resetRoundState();
-  openMode();
+/* === Mode === */
+btnModePlayer.onclick = ()=>{ gameMode="player"; overlay.style.display="none"; };
+btnModeHost.onclick = ()=>{ gameMode="host"; overlay.style.display="none"; };
 </script>
 </body>
 </html>
-
-
-
