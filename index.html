@@ -14,7 +14,7 @@
     button { padding: 12px 18px; border-radius: 14px; border: 1px solid #ccc; cursor:pointer; background:#fff; font-size:16px; }
     button:disabled { opacity:.55; cursor:not-allowed; }
     dialog { border:none; border-radius:16px; padding:16px; width:min(560px, 92vw); }
-    .small { font-size: 13px; color:#666; text-align:center; }
+    .small { font-size: 13px; color:#666; text-align:center; transition: opacity .12s ease; }
     .title { font-size:20px; font-weight:700; text-align:center; margin:0 0 8px; }
     .modeWrap { display:none; }
     .modeBtn { min-width: 240px; }
@@ -27,7 +27,9 @@
     <!-- Экран выбора режима -->
     <div id="modeScreen" class="modeWrap">
       <p class="title">Выберите режим</p>
-      <div class="small">Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.</div>
+      <div class="small">
+        Одиночный: Да/Нет → авто следующее. Ведущий: Да/Нет есть, но “Следующее” нажимает ведущий.
+      </div>
       <div class="row" style="margin-top:16px;">
         <button class="modeBtn" id="btnModePlayer">👤 Одиночный</button>
         <button class="modeBtn" id="btnModeHost">🎤 Ведущий</button>
@@ -82,9 +84,15 @@
 
   let deck = [];
   let used = [];
-  let positivePhrases = [];
-let negativePhrases = [];
   let current = null;
+
+  // реплики из таблицы
+  let positivePhrases = [];
+  let negativePhrases = [];
+
+  // колоды реплик (чтобы не повторялись в рамках игры)
+  let positiveDeck = [];
+  let negativeDeck = [];
 
   let startedAt = null;
   let timerId = null;
@@ -136,6 +144,15 @@ let negativePhrases = [];
     elNo.textContent = stats.no;
   }
 
+  // ✅ исправление ошибки: hostSay существует и ничего не ломает
+  function hostSay(text) {
+    elHint.style.opacity = "0";
+    setTimeout(() => {
+      elHint.textContent = text;
+      elHint.style.opacity = "1";
+    }, 120);
+  }
+
   function startTimer(){
     startedAt = Date.now();
     timerId = setInterval(()=> {
@@ -148,38 +165,58 @@ let negativePhrases = [];
     timerId = null;
   }
 
-async function loadWords(){
-  const r = await fetch(API_URL, { cache: "no-store" });
-  if(!r.ok) throw new Error("Не удалось загрузить данные");
-  const data = await r.json();
+  async function loadWords(){
+    const r = await fetch(API_URL, { cache: "no-store" });
+    if(!r.ok) throw new Error("Не удалось загрузить данные");
+    const data = await r.json();
 
-  const words = Array.isArray(data.words) ? data.words : [];
-  const pos   = Array.isArray(data.positive) ? data.positive : [];
-  const neg   = Array.isArray(data.negative) ? data.negative : [];
+    const words = Array.isArray(data.words) ? data.words : [];
+    const pos   = Array.isArray(data.positive) ? data.positive : [];
+    const neg   = Array.isArray(data.negative) ? data.negative : [];
 
-  const cleanWords = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
-  if(cleanWords.length === 0) throw new Error("Список слов пуст");
+    const cleanWords = [...new Set(words.map(x => String(x).trim()).filter(Boolean))];
+    if(cleanWords.length === 0) throw new Error("Список слов пуст");
 
-  deck = shuffle(cleanWords);
+    deck = shuffle(cleanWords);
 
-  positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
-  negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
-}
+    positivePhrases = [...new Set(pos.map(x => String(x).trim()).filter(Boolean))];
+    negativePhrases = [...new Set(neg.map(x => String(x).trim()).filter(Boolean))];
+  }
 
   function applyModeUI(){
     if (gameMode === "player") {
-      elHint.textContent = "Одиночный режим: нажимайте Да/Нет — слово сменится автоматически.";
-      btnNext.style.display = "none";     // в одиночном не нужен
+      hostSay("Одиночный режим: нажимайте Да/Нет — слово сменится автоматически.");
+      btnNext.style.display = "none";
     } else if (gameMode === "host") {
-      elHint.textContent = "Режим ведущего: Да/Нет учитываются, но «Следующее» нажимает ведущий.";
-      btnNext.style.display = "";         // ведущий листает
+      hostSay("Режим ведущего: учитывайте Да/Нет, а «Следующее» нажимает ведущий.");
+      btnNext.style.display = "";
     }
+  }
+
+  function takePositivePhrase(){
+    if (positiveDeck.length === 0) {
+      positiveDeck = shuffle([...positivePhrases]);
+    }
+    return positiveDeck.length ? positiveDeck.pop() : "Отлично! Продолжаем 🙂";
+  }
+
+  function takeNegativePhrase(){
+    if (negativeDeck.length === 0) {
+      negativeDeck = shuffle([...negativePhrases]);
+    }
+    return negativeDeck.length ? negativeDeck.pop() : "Понял(а)! Двигаемся дальше 😅";
   }
 
   function nextWord(){
     if (deck.length === 0) {
       endGame("Слова закончились");
       return;
+    }
+
+    // в режиме ведущего разрешаем снова Да/Нет для нового слова
+    if (gameMode === "host") {
+      btnYes.disabled = false;
+      btnNo.disabled = false;
     }
 
     current = deck.pop();
@@ -189,8 +226,8 @@ async function loadWords(){
     elWord.textContent = current;
     uiStats();
 
-    // В режиме ведущего после показа слова оставляем кнопку Next доступной
     if (gameMode === "host") {
+      // ведущий может листать дальше, но обычно после ответа
       btnNext.disabled = false;
     }
   }
@@ -205,14 +242,15 @@ async function loadWords(){
     elWord.textContent = "Нажми «Старт»";
     stopTimer();
 
+    // сбрасываем “колоды” реплик на новую игру
+    positiveDeck = [];
+    negativeDeck = [];
+
     btnStart.disabled = false;
     btnEnd.disabled = true;
 
-    // Да/Нет доступны после старта в обоих режимах
     btnYes.disabled = true;
     btnNo.disabled = true;
-
-    // Next по режиму
     btnNext.disabled = true;
 
     if (tg) tg.MainButton.hide();
@@ -243,6 +281,7 @@ async function loadWords(){
     `;
 
     dlg.showModal();
+    hostSay("Игра завершена. Спасибо ✨");
 
     if (tg) {
       tg.sendData(JSON.stringify({
@@ -283,10 +322,6 @@ async function loadWords(){
   btnModeHost.addEventListener("click", () => selectMode("host"));
   btnModeClose.addEventListener("click", () => { if (tg) tg.close(); });
 
-  function pickRandom(arr, fallback) {
-  if (!Array.isArray(arr) || arr.length === 0) return fallback;
-  return arr[Math.floor(Math.random() * arr.length)];
-}
   // --- Кнопки игры ---
   btnStart.addEventListener("click", async () => {
     if (!gameMode) {
@@ -302,6 +337,10 @@ async function loadWords(){
       await loadWords();
       startTimer();
 
+      // подготавливаем “колоды” реплик на игру
+      positiveDeck = shuffle([...positivePhrases]);
+      negativeDeck = shuffle([...negativePhrases]);
+
       // Да/Нет включаем в обоих режимах
       btnYes.disabled = false;
       btnNo.disabled = false;
@@ -315,40 +354,40 @@ async function loadWords(){
     }
   });
 
-  // 👤 Одиночный: Да/Нет → сразу следующее слово
-  // 🎤 Ведущий: Да/Нет → только считаем, НЕ листаем
+  // 👤 Одиночный: Да/Нет → реплика → авто следующее
+  // 🎤 Ведущий: Да/Нет → только считаем и показываем реплику, слово меняет ведущий кнопкой “Следующее”
   btnYes.addEventListener("click", () => {
-  if (!current) return;
+    if (!current) return;
 
-  stats.yes += 1;
-  uiStats();
+    stats.yes += 1;
+    uiStats();
+    hostSay(takePositivePhrase());
 
-  const phrase = pickRandom(positivePhrases, "Отлично! Продолжаем 🙂");
-  hostSay(phrase);
+    if (gameMode === "player") {
+      setTimeout(() => nextWord(), 400);
+    } else {
+      // host: блокируем повторные клики на одном слове
+      btnYes.disabled = true;
+      btnNo.disabled = true;
+      btnNext.disabled = false;
+    }
+  });
 
-  if (gameMode === "player") {
-    setTimeout(() => nextWord(), 400);
-  } else {
-    // host: ведущий сам нажмёт "Следующее"
-    btnNext.disabled = false;
-  }
-});
+  btnNo.addEventListener("click", () => {
+    if (!current) return;
 
-btnNo.addEventListener("click", () => {
-  if (!current) return;
+    stats.no += 1;
+    uiStats();
+    hostSay(takeNegativePhrase());
 
-  stats.no += 1;
-  uiStats();
-
-  const phrase = pickRandom(negativePhrases, "Понял(а)! Двигаемся дальше 😅");
-  hostSay(phrase);
-
-  if (gameMode === "player") {
-    setTimeout(() => nextWord(), 400);
-  } else {
-    btnNext.disabled = false;
-  }
-});
+    if (gameMode === "player") {
+      setTimeout(() => nextWord(), 400);
+    } else {
+      btnYes.disabled = true;
+      btnNo.disabled = true;
+      btnNext.disabled = false;
+    }
+  });
 
   // 🎤 Ведущий листает вручную
   btnNext.addEventListener("click", () => {
@@ -368,4 +407,3 @@ btnNo.addEventListener("click", () => {
 
 </body>
 </html>
-
